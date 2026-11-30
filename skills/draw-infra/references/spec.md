@@ -18,6 +18,8 @@ Kubernetes, and app services (APIs, workers, queues, LLM calls, agents). You wri
 - [Modes](#modes)
 - [draw.io](#drawio)
 - [Audience](#audience)
+- [Trust boundaries](#trust-boundaries)
+- [Refs and drift](#refs-and-drift)
 - [Fix what check reports](#fix-what-check-reports)
 
 ## Source of truth
@@ -38,6 +40,8 @@ Kubernetes, and app services (APIs, workers, queues, LLM calls, agents). You wri
   find in the code goes in `assumptions`, not in the flow.
 - Never put a secret, a token, or a password in the spec. `check` refuses one. Hostnames,
   internal IPs, and ports are fine, and the page warns about them.
+- Write an AWS account ID with its last four digits only: `ACCT-…9012`. `check` refuses a bare
+  12-digit number.
 
 ## The spec
 
@@ -116,12 +120,19 @@ caption. Keep the diagram to 20 parts. Split a bigger system into two specs.
 | `schedule` | Box with a clock | The schedule (`HOURLY`, `0 2 * * *`) |
 | `external` | Dashed grey box | The service |
 
-`icon` (optional) puts the AWS icon in the part's box in the draw.io file, by its draw.io name:
+`icon` (optional) puts the AWS icon in the part's box, on the page and in the draw.io file, by its
+draw.io name:
 `lambda`, `api_gateway`, `s3`, `dynamodb`, `sqs`, `sns`, `eventbridge`, `step_functions`, `rds`,
 `aurora`, `elasticache`, `ecs`, `fargate`, `eks`, `ec2`, `cloudfront`, `route_53`, `alb`,
 `cognito`, `secrets_manager`, `cloudwatch`, `bedrock`, and the rest of `drawio.py`'s `ICONS`.
 Common names (`opensearch`, `msk`, `kms`, `ssm`, `dynamodb_table`) map to the right icon. `check`
-warns about a name it does not know. The page ignores it.
+warns about a name it does not know. The page shows an icon only after `scripts/aws-icons.py
+fetch` has put the official package in a cache folder outside the repo (it needs the network, and
+the AWS icon terms apply). Without the cache the page draws plain boxes, and the draw.io file is
+not affected. A name with no AWS icon (`user`, `client`) is drawn as a plain box.
+
+`ref` (optional) is the part's identity in `infra-inventory.py --refs`, such as `compose:api`.
+See [Refs and drift](#refs-and-drift).
 
 An LLM, an embedding model, or an agent is `compute`. Say which in `sub` (`LLM · claude-sonnet-5-5`).
 IAM roles, security groups, env files, and secrets are not parts. Name them in the caption, and
@@ -217,6 +228,53 @@ same layout as the page, and exports a PNG of each page when the `drawio` CLI ca
 - **Everyone else**: action words in labels and steps ("Stores the order", "Sends the email"),
   no ports or engines, and a flow for each thing a user does.
 
+## Trust boundaries
+
+For security work, mark the trust boundaries on the same diagram. The marks add no parts. They are
+one layer: the page has a **Trust boundaries** checkbox, off until ticked, and the legend, the
+Parts table's Trust column, and the Markdown's Trust section show only when the spec uses them.
+The draw.io file does not carry them.
+
+| Field | On | Meaning | Looks like |
+|---|---|---|---|
+| `trust: ["public"]` | part | Takes traffic from the internet | Red outline |
+| `trust: ["public"]` | edge | The path carries internet traffic | Red dashed line |
+| `trust: ["iam"]` and `role` | part | Assumes the role named in `role` | Amber badge `IAM <role>` |
+| `trust: ["data"]` | part | A data store (a `data` part is one already) | Heavy outline |
+| `encrypted: true` or `false` | data part | Say it only when a file shows it | Badge `ENCRYPTED` or `UNENCRYPTED` |
+
+- Tag only what a file shows: a public listener or route, a role attached in Terraform or a
+  manifest, a bucket's encryption block. A control you cannot find stays out, and goes in
+  `assumptions` as "not confirmed".
+- `role` is a name, never a policy body, key, or account ID.
+- A spec with no `trust`, `role`, or `encrypted` field is drawn as before.
+- `check` reports a public edge into a data store, a public edge into a compute part with no `iam`
+  tag (an `edge`, `client`, or `external` part is the front door and is exempt), a data store
+  marked public, and an `iam` tag with no `role`.
+
+## Refs and drift
+
+`ref` ties a part to the file that defines it, so a later run can tell what changed. Get the refs
+from `python3 -I scripts/infra-inventory.py <repo> --refs`. It prints `ref<TAB>source` for each
+compose service, Jenkins `docker run --name`, Caddy site, Terraform resource and module, and
+Kubernetes object: `compose:api`, `caddy:shop.example.com`, `tf:aws_s3_bucket.logs`,
+`tf:module.vpc`, `k8s:Deployment/web`, `docker-run:agent`.
+
+`python3 -I scripts/diagram.py diff <spec> <repo-root>` compares the spec with those refs. It is
+read-only and exits 1 when there is drift.
+
+| Table | Case | What you do, after the user agrees |
+|---|---|---|
+| Add | A ref in the files that no part names | Add a part: pick its lane and row, and set `ref`, `source`, `state: built` |
+| Change | A part's ref is in the files, in another file than its `source` | Update `source` (and `label` or `sub` if the file changed them) |
+| Flag (gone) | A part's ref is not in the files, or its source file is gone | Set `state: removed`, and keep its old `source`. It is drawn with a red strike. Drop the part only when the user says so |
+| Restore | A `removed` part's ref is in the files again | Set `state: built` |
+| Keep | `planned`, `unconfirmed`, or `source: "manual"`, and clients and external services with no source | Leave it |
+| Unlinked | A built part with no `ref` | Not drift. Offer to add the ref |
+
+The diff covers parts only. The inventory has no stable ids for edges, so read the edges again
+yourself when a part is added or flagged.
+
 ## Fix what check reports
 
 `diagram.py check` exits 1 on an error and prints warnings. Fix both before you serve.
@@ -231,3 +289,7 @@ same layout as the page, and exports a PNG of each page when the `drawio` CLI ca
 | Looks like a secret | Delete the value. Name the secret by its name only |
 | A flow step uses a part that a mode leaves out | Give the flow `only`, or drop the part's `only` |
 | An icon is not verified | Use a name from `ICONS` in `drawio.py`, or drop `icon` |
+| Looks like an AWS account ID | Write `ACCT-…` and the last four digits |
+| A public edge reaches a data store | Put a part with its own checks between them, or mark the edge unconfirmed in `assumptions` |
+| A public edge has no `iam` note on its target | Tag the target `iam` with its `role`, or say in `assumptions` that the role is not confirmed |
+| `trust` has an unknown tag, or `ref` is malformed | Use `public`, `iam`, `data`, and a ref from `infra-inventory.py --refs` |

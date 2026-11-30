@@ -7,7 +7,7 @@ Usage:
   diagram.py page  <spec.json> <out-dir>       write <out-dir>/index.html: diagram, build-up,
                                                one tab per flow, and a parts table
   diagram.py md    <spec.json> [<out.md>]      the companion Markdown (stdout when no path)
-  diagram.py svg   <spec.json> [--upto N] [--flow ID --step K] [--uid ID] [--mode ID]
+  diagram.py svg   <spec.json> [--upto N] [--flow ID --step K] [--uid ID] [--mode ID] [--icons]
                                                one SVG in a <div class="dia"> scroll box, to
                                                embed in another skill's page
   diagram.py drawio <spec.json> <out.drawio> [--png <out.png>]
@@ -15,15 +15,19 @@ Usage:
                                                a PNG of each page when the draw.io CLI runs
   diagram.py css                               the CSS that an embedded SVG needs (page theme
                                                variables come from the page)
+  diagram.py diff  <spec.json> <repo-root>     drift: what the repo's files define now against
+                                               the spec's parts, by `ref`. Read-only. Exit 1 on drift
 
 --upto N shows only the first N lanes, at their final positions, for a build-up series.
 --flow and --step (from 1) draw one step of a flow. --uid gives the arrow marker a unique id,
 so several SVGs can share one page. --mode draws one mode of a spec with modes (default: the
-first).
+first). --icons first prints the hidden <svg> of AWS icon symbols that the parts' `icon` fields
+use (once per page), when `aws-icons.py fetch` has been run.
 
 Other scripts import it: render_svg(), check(), page(), markdown(), SVG_CSS.
 """
 import html
+import importlib.util
 import json
 import os
 import re
@@ -41,6 +45,8 @@ LANES = ["clients", "edge", "compute", "data", "external"]
 KINDS = {"client", "edge", "compute", "data", "queue", "schedule", "external"}
 STATES = {"built", "building", "planned", "removed", "unconfirmed"}
 EDGE_KINDS = {"request", "data", "event", "deploy", "scrape"}
+TRUST_TAGS = ("public", "iam", "data")
+ACCOUNT_ID = re.compile(r"(?<!\d)\d{12}(?!\d)")
 BOX_W, BOX_H, PAD, LABEL = 150, 50, 9, 15
 LEVEL = PAD + LABEL
 MAX_IN_LANE, MAX_PARTS, MAX_FLOWS, MAX_STEPS, MAX_MODES = 6, 20, 6, 12, 4
@@ -48,6 +54,23 @@ PER_MODE = {"part": {"label", "sub", "caption", "source"}, "edge": {"label"}}
 SECRET = re.compile(r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{30,}|"
                     r"sk-[A-Za-z0-9_-]{20,}|xox[abpr]-[A-Za-z0-9-]+|"
                     r"(password|passwd|secret|token|api_?key)\s*[:=]\s*\S{6,}|://[^/\s:@]+:[^/\s@]+@", re.I)
+
+
+def sibling(name, file):
+    """Import a script from this folder by its file name (some have a dash in it)."""
+    spec = importlib.util.spec_from_file_location(name, os.path.join(HERE, file))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def icon_lib():
+    """The aws-icons module when the icon package is cached, else None."""
+    try:
+        lib = sibling("aws_icons", "aws-icons.py")
+    except (OSError, ImportError, SyntaxError):
+        return None
+    return lib if lib.ready() else None
 
 
 def esc(s):
@@ -298,7 +321,45 @@ def variants(obj, key, ins):
     return list(groups.items())
 
 
-def render_svg(m, decisions=(), *, upto=None, flow=None, step=None, uid="arr", label="Infra map", mode=None):
+def uses_trust(m):
+    """True when a spec marks anything for the trust layer: a trust list, a role, or encrypted."""
+    objs = [o for o in list(m.get("parts", [])) + list(m.get("edges", [])) if isinstance(o, dict)]
+    return any((isinstance(o.get("trust"), list) and o["trust"]) or "role" in o or "encrypted" in o for o in objs)
+
+
+def pill(x, y, text, cls, right=False):
+    """A small badge of text on a part's top edge, from x (or ending at x when right)."""
+    w = len(text) * 4.7 + 8
+    x0 = x - w if right else x
+    return (f'<g class="trust {cls}"><rect class="pill" x="{x0:.1f}" y="{y - 6.5}" width="{w:.1f}" height="13" rx="6.5"/>'
+            f'<text x="{x0 + w / 2:.1f}" y="{y + 3}" text-anchor="middle">{esc(text)}</text></g>')
+
+
+def trust_marks(p, x, y):
+    """The trust-layer marks of one part: outlines for public and store, badges for IAM and encryption."""
+    tags = p.get("trust") if isinstance(p.get("trust"), list) else []
+    store = p.get("kind") == "data" or "data" in tags
+    out = ""
+    if "public" in tags:
+        out += f'<rect class="trust t-public" x="{x - 4}" y="{y - 4}" width="{BOX_W + 8}" height="{BOX_H + 8}" rx="9"/>'
+    if store:
+        out += f'<rect class="trust t-store" x="{x - 2}" y="{y - 2}" width="{BOX_W + 4}" height="{BOX_H + 4}" rx="8"/>'
+    enc = ""
+    if store and isinstance(p.get("encrypted"), bool):
+        enc = "ENCRYPTED" if p["encrypted"] else "UNENCRYPTED"
+        out += pill(x + BOX_W - 6, y, enc, "t-enc" if p["encrypted"] else "t-enc bad", right=True)
+    if "iam" in tags:
+        room = BOX_W - 12 - 6 - (len(enc) * 4.7 + 8 + 4 if enc else 0)
+        text = "IAM " + str(p.get("role") or "")
+        text = text.strip()
+        while len(text) * 4.7 + 8 > room and len(text) > 5:
+            text = text[:-2].rstrip() + "…"
+        out += pill(x + 12, y, text, "t-iam")
+    return out
+
+
+def render_svg(m, decisions=(), *, upto=None, flow=None, step=None, uid="arr", label="Infra map", mode=None,
+               icons=False):
     """One SVG for the spec. Returns (svg, dropped ids). The default call draws the whole map.
 
     In a spec with modes, `mode` picks one (the first by default). mode="*" draws every mode in
@@ -309,6 +370,8 @@ def render_svg(m, decisions=(), *, upto=None, flow=None, step=None, uid="arr", l
     if not lay:
         return "", valid_map(m)[2]
     parts, byid = lay["parts"], lay["byid"]
+    lib = icon_lib() if icons else None
+    trust = uses_trust(m)
     ids = [i for i, _ in modes_of(m)]
     one = (mode if mode in ids else ids[0]) if ids and mode != "*" else None
     cls_ids = ids if ids and mode == "*" else []
@@ -380,7 +443,8 @@ def render_svg(m, decisions=(), *, upto=None, flow=None, step=None, uid="arr", l
                           f'<mpath href="#{esc(pid)}"/></animateMotion></circle>')
         elif fresh and (e["from"] in fresh or e["to"] in fresh):
             fcls = " fresh"
-        out.append(f'<g class="edge-g {st_cls}{fcls}{hide(eins)}" data-id="{esc(e["from"])} {esc(e["to"])}">'
+        tpub = " tpub" if isinstance(e.get("trust"), list) and "public" in e["trust"] else ""
+        out.append(f'<g class="edge-g {st_cls}{fcls}{tpub}{hide(eins)}" data-id="{esc(e["from"])} {esc(e["to"])}">'
                    f'<path class="edge {esc(e.get("kind", "request"))} {st_cls}" d="{d}"'
                    + (f' id="{esc(pid)}"' if pid else "") + f'{marker}/>{packet}</g>')
         for text, group in texts_by:
@@ -404,12 +468,16 @@ def render_svg(m, decisions=(), *, upto=None, flow=None, step=None, uid="arr", l
                 badge = (f'<g class="badge"><circle cx="{x}" cy="{y}" r="9"/>'
                          f'<text x="{x}" y="{y + 3.5}">{step}</text></g>')
         room = BOX_W - (34 if p.get("kind") == "schedule" else 20)
+        use, off = "", 0
+        if lib and p.get("icon") and lib.usable(p["icon"]):
+            use = (f'<use href="#{lib.sym_id(p["icon"])}" x="{x + 10}" y="{y + 13}" width="24" height="24"/>')
+            off, room = 28, room - 28
         q = " ?" if p.get("state") == "unconfirmed" else ""
         out.append(f'<g class="part-g {esc(p.get("state", "built"))}{fcls}{hide(ins)}" data-id="{esc(p["id"])}">'
-                   f'<title>{esc(val(p, "caption", ins[0]) or "")}</title>{shape}{strike}'
-                   + texts(p, "label", ins, lambda v: fit((v or p["id"]) + q, 12, room, "lbl", x + 10, y + 22))
-                   + texts(p, "sub", ins, lambda v: fit(v, 11, BOX_W - 20, "sub", x + 10, y + 38))
-                   + f"{flag}{badge}</g>")
+                   f'<title>{esc(val(p, "caption", ins[0]) or "")}</title>{shape}{strike}{use}'
+                   + texts(p, "label", ins, lambda v: fit((v or p["id"]) + q, 12, room, "lbl", x + 10 + off, y + 22))
+                   + texts(p, "sub", ins, lambda v: fit(v, 11, BOX_W - 20 - off, "sub", x + 10 + off, y + 38))
+                   + f"{trust_marks(p, x, y) if trust else ''}{flag}{badge}</g>")
     out.extend(place_labels(labels))  # on top of the boxes and lines, with a halo
     per_part = {}
     for dec in decisions:
@@ -473,6 +541,11 @@ svg .badge circle{fill:var(--accent)}svg .badge text{font:700 10px var(--sans,sy
 svg .packet{fill:var(--accent);stroke:var(--bg);stroke-width:2;display:none}.js svg .packet{display:inline}
 svg .flow-now .edge,svg .edge-g.hl .edge{animation:dia-hop 1.8s linear both}
 svg .flow-now.rev .edge{animation-name:dia-hop-back}
+svg .trust.t-public{fill:none;stroke:var(--red);stroke-width:2.2}svg .trust.t-store{fill:none;stroke:var(--fg);stroke-width:3}
+svg .pill{fill:var(--card);stroke:var(--amber);stroke-width:1.2}svg .t-enc .pill{stroke:var(--ok)}svg .t-enc.bad .pill{stroke:var(--red)}
+svg .trust text{font:700 8px var(--sans,system-ui);fill:var(--fg)}svg .trust.t-iam text{letter-spacing:.2px}
+body:not(.hide-trust) svg .tpub .edge{stroke:var(--red);stroke-dasharray:6 4}
+body.hide-trust svg .trust,body.hide-trust .trust-key{display:none}
 svg .hl{outline:none}svg .hl .part{stroke:var(--accent);stroke-width:2.5}svg .edge-g.hl .edge{stroke:var(--accent)}
 svg .decision.hl path{stroke:var(--fg);stroke-width:1.5}
 svg .fresh{animation:dia-in .7s ease-out both}
@@ -550,6 +623,56 @@ def check_modes(m):
     return errs
 
 
+def check_trust(m, raw):
+    """Warnings for ref and trust fields, and the trust findings. Silent when a spec uses neither."""
+    warns, refs = [], {}
+    for p in raw:
+        ref = p.get("ref")
+        if ref is not None:
+            if not isinstance(ref, str) or not re.fullmatch(r"[a-z0-9-]+:\S+", ref):
+                warns.append(f"{p.get('id')}: ref must look like compose:api or tf:aws_lambda_function.ingest")
+            elif ref in refs:
+                warns.append(f"{p.get('id')} and {refs[ref]} share ref {ref}")
+            else:
+                refs[ref] = p.get("id")
+    byid = {p.get("id"): p for p in raw if p.get("id")}
+    things = [(p.get("id"), p) for p in raw] + [(f"edge {e.get('from')} -> {e.get('to')}", e)
+                                                 for e in m.get("edges", []) if isinstance(e, dict)]
+    used = False
+    for name, obj in things:
+        tags = obj.get("trust")
+        if tags is None:
+            continue
+        used = True
+        if not isinstance(tags, list) or any(t not in TRUST_TAGS for t in tags):
+            warns.append(f"{name}: trust must be a list of {', '.join(TRUST_TAGS)}")
+        if "encrypted" in obj and not isinstance(obj["encrypted"], bool):
+            warns.append(f"{name}: encrypted must be true or false")
+    if not used and not any("encrypted" in p or "role" in p for p in raw):
+        return warns
+    for e in m.get("edges", []):
+        if not isinstance(e, dict) or not isinstance(e.get("trust"), list) or "public" not in e["trust"]:
+            continue
+        to = byid.get(e.get("to"))
+        if not to:
+            continue
+        tags = to.get("trust") if isinstance(to.get("trust"), list) else []
+        store = to.get("kind") == "data" or "data" in tags
+        if store:
+            warns.append(f"trust: public edge {e.get('from')} -> {e['to']} reaches a data store. "
+                         "Put a part with its own checks in between, or mark the edge unconfirmed")
+        elif to.get("kind", "compute") not in ("edge", "external", "client") and "iam" not in tags:
+            warns.append(f"trust: public edge {e.get('from')} -> {e['to']} has no iam note on {e['to']}. "
+                         "Tag it iam with its role, or leave the gap in assumptions")
+    for p in raw:
+        tags = p.get("trust") if isinstance(p.get("trust"), list) else []
+        if "public" in tags and (p.get("kind") == "data" or "data" in tags):
+            warns.append(f"trust: {p.get('id')} is a data store that is marked public")
+        if "iam" in tags and not p.get("role"):
+            warns.append(f"trust: {p.get('id')} is tagged iam but has no role name")
+    return warns
+
+
 def check(m):
     """Return (errors, warnings) for a spec."""
     errs, warns = [], []
@@ -559,6 +682,10 @@ def check(m):
         hit = SECRET.search(s)
         if hit:
             errs.append(f"looks like a secret, remove it: {s[:hit.start()][-30:]}<hidden>")
+        acct = ACCOUNT_ID.search(s)
+        if acct:
+            errs.append(f"looks like an AWS account ID, keep the last four digits only (ACCT-…{acct.group()[-4:]}): "
+                        f"{s[:acct.start()][-30:]}<hidden>")
     raw = [p for p in m.get("parts", []) if isinstance(p, dict)]
     ids, cells = set(), {}
     for p in raw:
@@ -606,6 +733,7 @@ def check(m):
             warns.append(f"edge {a} -> {b} is listed twice")
         pairs.add((a, b))
     errs += check_modes(m)
+    warns += check_trust(m, raw)
     sys.path.insert(0, HERE)
     from drawio import GROUPS, icon_problem
     for p in raw:
@@ -679,6 +807,8 @@ ol.steps{font-size:.9375rem}
 body.hide-built .part-g.built,body.hide-built .edge-g.built,body.hide-building .building,
 body.hide-planned .planned,body.hide-decision .decision,body.hide-unconfirmed .unconfirmed{display:none}
 body.focus svg [data-id]:not(.hl){opacity:.22}body.focus tr[data-links]:not(.hl){opacity:.45}
+.sw.t-public{border-color:var(--red);border-width:2px}.sw.t-store{border-width:3px}
+.sw.t-iam{border-color:var(--amber);border-radius:.4rem}.sw.t-edge{border:0;border-top:2px dashed var(--red);height:0}
 """
 
 
@@ -719,12 +849,18 @@ def page(m, out_dir):
     states = [s for s in ("built", "building", "planned", "removed", "unconfirmed")
               if any(p.get("state", "built") == s for p in parts)]
     tabs, tab_cls = [], {}
+    trust_on = uses_trust(m)
+    lib = icon_lib()
+    names = [p["icon"] for p in parts if p.get("icon") and lib and lib.usable(p["icon"])]
+    defs = lib.symbol_defs(names) if names else ""
     modes = modes_of(m)
     ids = [i for i, _ in modes]
-    full = boxed(render_svg(m, uid="arr-full", label=title, mode="*")[0], lay["width"])
-    toggles = ('<div class="toggles">' + "".join(
-        f'<label><input type="checkbox" data-layer="{s}" checked> {s.title()}</label>' for s in states)
-        + "</div>") if len(states) > 1 else ""
+    full = boxed(render_svg(m, uid="arr-full", label=title, mode="*", icons=True)[0], lay["width"])
+    boxes = [f'<label><input type="checkbox" data-layer="{s}" checked> {s.title()}</label>' for s in states
+             ] if len(states) > 1 else []
+    if trust_on:  # off until ticked: body starts with hide-trust, and dynamic.js flips it
+        boxes.append('<label><input type="checkbox" data-layer="trust"> Trust boundaries</label>')
+    toggles = '<div class="toggles">' + "".join(boxes) + "</div>" if boxes else ""
     deploy = m.get("deploy") or []
     pipe = ('<div class="pipe"><b>Deploy</b>' + "".join(f"<span>{esc(s)}</span>" for s in deploy) + "</div>"
             if deploy else "")
@@ -734,7 +870,7 @@ def page(m, out_dir):
         frames = []
         for n in range(1, len(lanes) + 1):
             names = ", ".join(p["label"] for p in parts if p["lane"] == lanes[n - 1])
-            svg = boxed(render_svg(m, upto=n, uid=f"arr-b{n}", label=f"{title}, first {n} lanes", mode="*")[0],
+            svg = boxed(render_svg(m, upto=n, uid=f"arr-b{n}", label=f"{title}, first {n} lanes", mode="*", icons=True)[0],
                         lay["width"])
             frames.append(f'<p><b>{n}. {esc(lanes[n - 1].title())}</b>: {esc(names)}</p>{svg}')
         tabs.append(("build", "Build-up", stepper(frames)))
@@ -743,7 +879,7 @@ def page(m, out_dir):
         frames = []
         for k, s in enumerate(steps, 1):
             svg = boxed(render_svg(m, flow=f["id"], step=k, uid=f"arr-{f['id']}-{k}",
-                                   label=f"{f.get('title', '')}, step {k}", mode="*")[0], lay["width"])
+                                   label=f"{f.get('title', '')}, step {k}", mode="*", icons=True)[0], lay["width"])
             a = lay["byid"].get(s.get("from"), {}).get("label", s.get("from"))
             b = lay["byid"].get(s.get("to"), {}).get("label", s.get("to"))
             route_txt = f"{a} → {b}" if s.get("from") != s.get("to") else f"inside {a}"
@@ -775,15 +911,30 @@ def page(m, out_dir):
         names = dict(modes)
         return ' <span class="tag">' + esc(", ".join(names[i] for i in in_modes(p, ids))) + " only</span>"
 
+    def trust_cell(p):
+        tags = p.get("trust") if isinstance(p.get("trust"), list) else []
+        bits = (["public"] if "public" in tags else []) + ([f"iam {p['role']}" if p.get("role") else "iam"]
+                                                           if "iam" in tags else [])
+        if p.get("kind") == "data" or "data" in tags:
+            bits.append("store" + (" (encrypted)" if p.get("encrypted") is True else
+                                   " (unencrypted)" if p.get("encrypted") is False else ""))
+        return esc(" · ".join(bits))
+
     rows = "".join(
         f'<tr data-links="{esc(p["id"])}" class="{" ".join("not-" + i for i in ids if i not in in_modes(p, ids))}">'
         f'<td><b>{cell(p, "label")}</b>{only_tag(p)}<br><span class="muted">{cell(p, "sub")}</span></td>'
         f'<td>{esc(p.get("kind", "compute"))}</td><td>{esc(p.get("state", "built"))}</td>'
-        f'<td>{cell(p, "caption")}</td><td>{cell(p, "source", lambda v: "<code>" + esc(v) + "</code>")}</td></tr>'
+        f'<td>{cell(p, "caption")}</td><td>{cell(p, "source", lambda v: "<code>" + esc(v) + "</code>")}</td>'
+        + (f'<td>{trust_cell(p)}</td>' if trust_on else "") + '</tr>'
         for p in parts)
     tabs.append(("parts", "Parts", '<div class="scroll"><table><tr><th>Part</th><th>Kind</th><th>State</th>'
-                 f'<th>What it does</th><th>Source</th></tr>{rows}</table></div>'))
+                 f'<th>What it does</th><th>Source</th>{"<th>Trust</th>" if trust_on else ""}</tr>{rows}</table></div>'))
     legend = "".join(f'<span><i class="sw {s}"></i>{s.title()}</span>' for s in states)
+    if trust_on:
+        legend += ('<span class="trust-key"><i class="sw t-public"></i>Public</span>'
+                   '<span class="trust-key"><i class="sw t-edge"></i>Public path</span>'
+                   '<span class="trust-key"><i class="sw t-iam"></i>IAM role</span>'
+                   '<span class="trust-key"><i class="sw t-store"></i>Data store</span>')
     switch = ('<div class="modes" role="radiogroup" aria-label="Mode"><b>Mode</b>' + "".join(
         f'<label><input type="radio" name="mode" data-choose="mode" value="{esc(i)}"{" checked" if k == 0 else ""}>'
         f'{esc(t)}</label>' for k, (i, t) in enumerate(modes)) + "</div>") if modes else ""
@@ -791,8 +942,8 @@ def page(m, out_dir):
     scope = m.get("scope", "")
     out = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{esc(title)} · diagram</title>
-<style>{read(BASE_CSS)}{read(THEME_CSS)}{PAGE_CSS}{SVG_CSS}{mode_css}</style></head><body{f' data-mode="{esc(ids[0])}"' if ids else ""}>
-<header><h1>{esc(title)}</h1>
+<style>{read(BASE_CSS)}{read(THEME_CSS)}{PAGE_CSS}{SVG_CSS}{mode_css}</style></head><body{f' data-mode="{esc(ids[0])}"' if ids else ""}{' class="hide-trust"' if trust_on else ""}>
+{defs}<header><h1>{esc(title)}</h1>
 <div class="muted">{esc(scope) + " · " if scope else ""}updated {esc(m.get("updated") or date.today().isoformat())}</div>
 <div class="warn">This page can hold host names and ports. Any device on your LAN can open it while the server runs.</div>
 {switch}<div class="legend">{legend}</div>
@@ -809,6 +960,28 @@ def page(m, out_dir):
 
 
 # ---------- markdown ----------
+def trust_lines(parts, edges, label):
+    """Bullets for the Trust boundaries section, or [] when the spec has no trust marks."""
+    def tags(o):
+        return o.get("trust") if isinstance(o.get("trust"), list) else []
+
+    out = []
+    pub = [p["label"] for p in parts if "public" in tags(p)]
+    paths = [f"{label[e['from']]} → {label[e['to']]}" for e in edges if "public" in tags(e)]
+    if pub or paths:
+        out.append("- Public: " + "; ".join(([", ".join(pub)] if pub else []) +
+                                              ([f"paths {', '.join(paths)}"] if paths else [])))
+    roles = [f"{p['label']} ({p['role']})" if p.get("role") else p["label"] for p in parts if "iam" in tags(p)]
+    if roles:
+        out.append("- IAM roles: " + ", ".join(roles))
+    stores = [p["label"] + (" (encrypted)" if p.get("encrypted") is True else
+                            " (unencrypted)" if p.get("encrypted") is False else "")
+              for p in parts if p.get("kind") == "data" or "data" in tags(p)]
+    if out and stores:
+        out.append("- Data stores: " + ", ".join(stores))
+    return out
+
+
 def markdown(m):
     title = m.get("title") or "Architecture"
     parts, edges, _ = valid_map(m)
@@ -827,6 +1000,9 @@ def markdown(m):
         out += ["", "## Connections", "", "| From | To | Kind | Label |", "|---|---|---|---|"]
         for e in edges:
             out.append(f"| {label[e['from']]} | {label[e['to']]} | {e.get('kind', 'request')} | {e.get('label', '')} |")
+    tr = trust_lines(parts, edges, label) if uses_trust(m) else []
+    if tr:
+        out += ["", "## Trust boundaries", ""] + tr
     modes = modes_of(m)
     if modes:
         ids, names = [i for i, _ in modes], dict(modes)
@@ -860,7 +1036,67 @@ def markdown(m):
     return "\n".join(out) + "\n"
 
 
+# ---------- drift ----------
+def drift(m, root):
+    """Compare the spec's parts with what the repo's files define now.
+
+    Returns {"add", "change", "flag", "restore", "keep", "unlinked"}: lists of table rows.
+    A part is matched to the inventory by its `ref` (`compose:api`, `tf:aws_s3_bucket.logs`).
+    Edges are not compared: the inventory has no stable ids for them.
+    """
+    inv = {it["ref"]: it["source"] for it in sibling("infra_inventory", "infra-inventory.py").items(root)}
+    parts = [p for p in m.get("parts", []) if isinstance(p, dict) and p.get("id")]
+    linked = {p["ref"] for p in parts if isinstance(p.get("ref"), str)}
+    out = {k: [] for k in ("add", "change", "flag", "restore", "keep", "unlinked")}
+    for ref, src in inv.items():
+        if ref not in linked:
+            out["add"].append((ref, src, "in the files, not in the spec"))
+    for p in parts:
+        ref, state, src = p.get("ref"), p.get("state", "built"), str(p.get("source") or "")
+        file = re.sub(r":\d+(-\d+)?$", "", src)
+        if src == "manual" or state in ("planned", "unconfirmed"):
+            out["keep"].append((p["id"], src or state, f"{state}: no file to check against"))
+        elif not ref and not src and p.get("kind") in ("client", "external"):
+            out["keep"].append((p["id"], "", f"{p['kind']}: outside the repo"))
+        elif isinstance(ref, str):
+            if ref not in inv:
+                if state != "removed":
+                    out["flag"].append((p["id"], src, f"{ref} is not in the files now"))
+            elif state == "removed":
+                out["restore"].append((p["id"], inv[ref], f"{ref} is in the files again"))
+            elif file and file != inv[ref]:
+                out["change"].append((p["id"], inv[ref], f"{ref} moved from {file}"))
+        elif file and not os.path.exists(os.path.join(root, file)):
+            out["flag"].append((p["id"], src, "its source file is gone"))
+        elif state != "removed":
+            out["unlinked"].append((p["id"], src, "no ref, so it cannot be matched"))
+    return out
+
+
+def drift_report(rows):
+    """Markdown tables for a drift result, and the number of drift rows."""
+    titles = [("add", "Add"), ("change", "Change"), ("flag", "Flag (gone)"), ("restore", "Restore"),
+              ("keep", "Keep"), ("unlinked", "Unlinked")]
+    out = []
+    for key, title in titles:
+        if rows[key]:
+            out += [f"\n### {title} ({len(rows[key])})", "", "| Part or ref | Source | Why |", "|---|---|---|"]
+            out += [f"| `{a}` | `{b}` | {c} |" for a, b, c in rows[key]]
+    n = sum(len(rows[k]) for k in ("add", "change", "flag", "restore"))
+    out.append(f"\ndrift: {n}" + (" (no drift)" if not n else ""))
+    return "\n".join(out).lstrip("\n"), n
+
+
 # ---------- CLI ----------
+def icon_defs(m):
+    """The hidden <svg> of icon symbols that a spec's parts use, or ''."""
+    lib = icon_lib()
+    if not lib:
+        return ""
+    return lib.symbol_defs([p["icon"] for p in m.get("parts", []) if isinstance(p, dict) and p.get("icon")])
+
+
+
 def load(path):
     try:
         with open(path, encoding="utf-8") as fh:
@@ -878,7 +1114,7 @@ def opt(args, name, cast=str):
 
 
 def main(argv):
-    if not argv or argv[0] not in ("check", "page", "md", "svg", "css", "drawio"):
+    if not argv or argv[0] not in ("check", "page", "md", "svg", "css", "drawio", "diff"):
         print(__doc__, file=sys.stderr)
         return 1
     cmd = argv[0]
@@ -889,6 +1125,13 @@ def main(argv):
         print(f"diagram {cmd}: give the spec path", file=sys.stderr)
         return 1
     m = load(argv[1])
+    if cmd == "diff":
+        if len(argv) < 3 or not os.path.isdir(argv[2]):
+            print("diagram diff: give the spec and the repo root", file=sys.stderr)
+            return 1
+        text, n = drift_report(drift(m, os.path.abspath(argv[2])))
+        print(text)
+        return 1 if n else 0
     if cmd == "check":
         errs, warns = check(m)
         for e in errs:
@@ -944,8 +1187,12 @@ def main(argv):
         if md and md not in [i for i, _ in modes_of(m)]:
             print("diagram svg: no such mode", file=sys.stderr)
             return 1
+        want = "--icons" in argv
         svg, _ = render_svg(m, upto=opt(argv, "--upto", int), flow=opt(argv, "--flow"),
-                            step=opt(argv, "--step", int), uid=opt(argv, "--uid") or "arr", mode=md)
+                            step=opt(argv, "--step", int), uid=opt(argv, "--uid") or "arr", mode=md,
+                            icons=want)
+        if want and icon_defs(m):
+            print(icon_defs(m))
         print(boxed(svg, placed(m)["width"]))
     return 0
 

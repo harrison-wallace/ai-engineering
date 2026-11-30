@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `draw-infra` trust-boundary layer. A part can be `trust: ["public"]`, `["iam"]` with a `role`,
+  or `["data"]` (with `encrypted: true` or `false`), and an edge can be `trust: ["public"]`. The
+  page gets a Trust boundaries checkbox, off until ticked, that outlines public parts, dashes
+  public paths, badges IAM roles, and outlines data stores. `check` reports a public edge into a
+  data store, a public edge into a compute part with no `iam` tag, and an `iam` tag with no role.
+- `draw-infra update <name>` and `check [<name>]`. A part's `ref` (from the new
+  `infra-inventory.py --refs`) ties it to the file that defines it. `diagram.py diff <spec> <repo>`
+  lists Add, Change, Flag (gone), Restore, and Keep. `check` writes nothing. `update` shows the
+  table, asks, then edits the spec, and a part that no file defines becomes `removed` and is kept.
+- `draw-infra` page icons: `scripts/aws-icons.py` fetches the official AWS icon package to
+  `~/.cache/draw-infra/`, and a part's `icon` now draws in its page box as well as in the draw.io
+  file. Without the cache the page draws plain boxes.
+- `scripts/screenshot.sh`: a headless Chrome or Edge screenshot (through WSL too), so the look
+  step works when the Playwright MCP is not loaded.
+- `diagram.py check` refuses a bare 12-digit AWS account ID. Write `ACCT-…9012`.
+
+### Fixed
+- `infra-inventory.py` did not start on Python 3.11 (a backslash inside an f-string).
+
 ## [3.6.1] - 2026-11-22
 
 ### Changed

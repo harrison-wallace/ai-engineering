@@ -11,7 +11,11 @@ Reads, without running anything:
   k8s manifests (YAML with kind:)      kind, name, namespace
   .github/workflows/*.yml              workflow and job names
 
-Prints Markdown sections. Env values print only for address-like names (_URL, _HOST, _ADDR, and a
+Prints Markdown sections. With `--refs` it prints one `ref<TAB>source` line for each part a diagram
+could draw instead (`compose:api`, `tf:aws_lambda_function.ingest`, `k8s:Deployment/web`,
+`caddy:example.com`, `docker-run:jenkins-agent`). A spec part names its ref in `ref`, and
+`diagram.py diff` compares the two. Importable: `items(root)` returns [{"ref", "source"}].
+ Env values print only for address-like names (_URL, _HOST, _ADDR, and a
 few deploy names in Jenkinsfiles), never for names that hold a secret, and URLs lose any user:password.
 Exit 0 always; an empty section means that source is absent.
 """
@@ -57,11 +61,19 @@ def safe_env(k, v):
     k, v = str(k), str(v)
     if SECRET_NAME.search(k):
         return None
-    return f"{k}={re.sub(r'://[^/@\s]+@', '://', v)}"
+    clean = re.sub(r"://[^/@\s]+@", "://", v)
+    return f"{k}={clean}"
 
 
 def rel(p, root):
     return os.path.relpath(p, root)
+
+
+ITEMS = []  # {"ref", "source"} for each part a diagram could draw, filled by the readers below
+
+
+def item(ref, path, root):
+    ITEMS.append({"ref": ref, "source": rel(path, root)})
 
 
 # ---------- compose ----------
@@ -78,6 +90,7 @@ def compose(paths, root, out):
             continue
         svcs = doc.get("services") or {}
         for name, s in svcs.items():
+            item(f"compose:{name}", p, root)
             s = s or {}
             img = s.get("image") or ("build " + str(s.get("build", {}).get("context", ".")
                                                    if isinstance(s.get("build"), dict) else s.get("build")))
@@ -147,6 +160,8 @@ def jenkins(paths, root, out):
                 links = [x for x in (safe_env(k, v) for k, v in links) if x]
             if links:
                 flags["links"] = links
+            for n in flags.get("--name", []):
+                item(f"docker-run:{n}", p, root)
             parts = [f"{k} {', '.join(v)}" for k, v in flags.items()]
             out.append(f"- docker run: {'; '.join(parts)}")
         for word in ("docker compose", "docker-compose", "ssh ", "rsync ", "aws s3", "terraform apply",
@@ -175,6 +190,7 @@ def caddy(paths, root, out):
             if site and "reverse_proxy" in s:
                 target = s.split("reverse_proxy", 1)[1].strip().rstrip("{").strip()
                 out.append(f"- `{site}` → {target}")
+                item(f"caddy:{site}", p, root)
             depth += s.count("{") - s.count("}")
             if depth == 0:
                 site = None
@@ -208,9 +224,11 @@ def terraform(paths, root, out):
                 if kind == "module":
                     src = re.search(r'source\s*=\s*"([^"]+)"', body)
                     me = f"module.{a}"
+                    item(f"tf:{me}", p, root)
                     mods.append(f"{me} ({src.group(1) if src else '?'})")
                 else:
                     me = f"{a}.{b}"
+                    item(f"tf:{me}", p, root)
                     res.append(me)
                 for r in REF.finditer(body):
                     to = f"module.{r.group(3)}" if r.group(3) else f"{r.group(1)}.{r.group(2)}"
@@ -245,6 +263,7 @@ def k8s(paths, root, out):
         for doc in docs:
             if isinstance(doc, dict) and doc.get("kind") and doc.get("apiVersion"):
                 md = doc.get("metadata") or {}
+                item(f"k8s:{doc['kind']}/{md.get('name', '?')}", p, root)
                 rows.append(f"- {doc['kind']} `{md.get('name', '?')}` ns={md.get('namespace', 'default')}"
                             f" ({rel(p, root)})")
     out.extend(rows)
@@ -263,8 +282,9 @@ def actions(paths, root, out):
         out.append(f"- `{rel(p, root)}`: {doc.get('name', '?')}, jobs {jobs}")
 
 
-def main():
-    root = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".")
+def inventory(root):
+    """The Markdown lines for a repo. Fills ITEMS as a side effect."""
+    del ITEMS[:]
     found = {"compose": [], "jenkins": [], "caddy": [], "tf": [], "k8s": [], "actions": [], "docker": []}
     for p in walk(root):
         b = os.path.basename(p)
@@ -300,7 +320,28 @@ def main():
         out.extend(f"- `{rel(p, root)}`" for p in sorted(found["docker"]))
     if len(out) == 3:
         out.append("\nNo infra files found (compose, Jenkinsfile, Caddyfile, Terraform, k8s, workflows).")
-    print("\n".join(out))
+    return out
+
+
+def items(root):
+    """[{"ref", "source"}] for each part a diagram could draw, without duplicates."""
+    inventory(os.path.abspath(root))
+    seen, got = set(), []
+    for it in ITEMS:
+        if it["ref"] not in seen:
+            seen.add(it["ref"])
+            got.append(dict(it))
+    return got
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    root = os.path.abspath(args[0] if args else ".")
+    if "--refs" in sys.argv[1:]:
+        for it in items(root):
+            print(f"{it['ref']}\t{it['source']}")
+        return
+    print("\n".join(inventory(root)))
 
 
 if __name__ == "__main__":
