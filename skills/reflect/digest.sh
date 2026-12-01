@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Condense Claude Code session transcripts (.jsonl) into a reviewable digest.
+# Condense Claude Code or Antigravity session transcripts (.jsonl) into a reviewable digest.
 # Usage: digest.sh [-b] <session.jsonl> [more.jsonl ...] > digest.md
 #   -b  brief: drop assistant text and tool counts (for multi-session runs)
 # Keeps: user messages, slash commands, skill and agent calls, tool errors and
@@ -13,12 +13,24 @@ if [ "${1:-}" = "-b" ]; then brief=1; shift; fi
 
 for f in "$@"; do
   [ -f "$f" ] || { echo "digest.sh: not a file: $f" >&2; continue; }
-  echo "# Session $(basename "$f" .jsonl)"
-  jq -rn 'first(inputs | [.cwd, .gitBranch] | select(.[0] != null)) | "cwd: \(.[0])  branch: \(.[1] // "-")"' "$f"
+  base=$(basename "$f" .jsonl)
+  if [ "$base" = "transcript" ] || [ "$base" = "transcript_full" ]; then
+    session_id=$(basename "$(dirname "$(dirname "$(dirname "$f")")")")
+  else
+    session_id="$base"
+  fi
+  echo "# Session $session_id"
+  hdr=$(jq -rn 'first(inputs | [.cwd, .gitBranch] | select(.[0] != null)) | "cwd: \(.[0])  branch: \(.[1] // "-")"' "$f")
+  if [ -n "$hdr" ]; then
+    echo "$hdr"
+  else
+    jq -rn 'first(inputs | select(.model != null) | .model) | "host: antigravity  model: \(.)"' "$f"
+  fi
   echo
   jq -rn '
     def clip($n): if length > $n then .[0:$n] + " …[+\(length - $n)]" else . end;
     def oneline: gsub("\\s+"; " ");
+    def unquote: tostring | if startswith("\"") and endswith("\"") and length >= 2 then (try fromjson catch .) else . end | tostring;
     foreach (inputs | select(.isSidechain != true)) as $e (0; . + 1;
       . as $i
       | if $e.type == "user" and ($e.message.content | type) == "string" then
@@ -47,6 +59,27 @@ for f in "$@"; do
               + ((.input.description // "") | oneline) + " :: " + ((.input.prompt // "") | oneline | clip(300))
             elif .type == "tool_use" then "[\($i)] TOOL " + .name
             else empty end
+        elif $e.type == "USER_INPUT" and ($e.content | type) == "string" then
+          (($e.content | try capture("<USER_REQUEST>\\s*(?<r>[\\s\\S]*?)\\s*</USER_REQUEST>").r catch $e.content) | oneline) as $u
+          | if ($u | startswith("/")) then
+              "[\($i)] CMD " + ($u | clip(300))
+            elif ($u | length) > 0 then
+              "[\($i)] USER " + ($u | clip(800))
+            else empty end
+        elif $e.type == "PLANNER_RESPONSE" then
+          (if ($e.content | type) == "string" and ($e.content | length) > 0 then
+             "[\($i)] ASSISTANT " + ($e.content | oneline | clip(400))
+           else empty end),
+          ($e.tool_calls[]?
+           | if .name == "invoke_subagent" then
+               "[\($i)] AGENT model=\((.args.Model // "inherit") | unquote) type=\((.args.TypeName // "self") | unquote) :: "
+               + ((.args.Role // "") | unquote | oneline) + " :: "
+               + ((.args.Prompt // "") | unquote | oneline | clip(300))
+             elif .name == "read_file" and (((.args.Path // "") | unquote) | test("/skills/[^/]+/SKILL\\.md$")) then
+               "[\($i)] SKILL " + (((.args.Path // "") | unquote) | capture("/skills/(?<n>[^/]+)/SKILL\\.md$").n)
+             else "[\($i)] TOOL " + .name end)
+        elif $e.type == "GENERIC" and (($e.status // "") == "ERROR" or (($e.content | type) == "string" and ($e.content | test("Command exited with code [1-9]")))) then
+          "[\($i)] ERROR " + (($e.content // "") | tostring | oneline | clip(240))
         else empty end
     )' "$f" \
   | awk '
@@ -54,6 +87,6 @@ for f in "$@"; do
       /^\[[0-9]+\] TOOL / { split($0, p, " TOOL "); tools[p[2]]++; n++; next }
       { if (n) { line = "        tools:"; for (t in tools) line = line " " t "×" tools[t]; print line; delete tools; n = 0 } print }
       END { if (n) { line = "        tools:"; for (t in tools) line = line " " t "×" tools[t]; print line } }' \
-  | if [ "$brief" = 1 ]; then grep -Ev '^(\[[0-9]+\] CLAUDE |        tools:)' || true; else cat; fi
+  | if [ "$brief" = 1 ]; then grep -Ev '^(\[[0-9]+\] (CLAUDE|ASSISTANT) |        tools:)' || true; else cat; fi
   echo
 done

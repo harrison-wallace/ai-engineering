@@ -32,12 +32,20 @@ ran as written with no friction.
 
 ## 1. Find the transcripts
 
-- Config dir: `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`.
-- **Current session**: the session ID is the last folder of this session's scratchpad path. Find
-  `<config>/projects/*/<session-id>.jsonl`. If there is no scratchpad, take the newest `.jsonl`
-  in the project folder whose first user message matches this conversation's opening prompt.
-- **`last <n>`**: the `n` newest `.jsonl` files in **that same project folder only**, skipping
-  files under 5 KB. Never read other projects' folders.
+- **Claude Code**:
+  - Config dir: `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`.
+  - **Current session**: the session ID is the last folder of this session's scratchpad path. Find
+    `<config>/projects/*/<session-id>.jsonl`. If there is no scratchpad, take the newest `.jsonl`
+    in the project folder whose first user message matches this conversation's opening prompt.
+  - **`last <n>`**: the `n` newest `.jsonl` files in **that same project folder only**, skipping
+    files under 5 KB. Never read other projects' folders.
+- **Antigravity**:
+  - **Current session**: `<appDataDir>/brain/<conversation-id>/.system_generated/logs/transcript.jsonl`
+    (usually `~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/transcript.jsonl`).
+  - **`last <n>`**: the `n` newest `transcript.jsonl` files under `<appDataDir>/brain/*/.system_generated/logs/`
+    whose workspace matches this repo (skip files under 5 KB).
+
+`digest.sh` auto-detects both schemas.
 
 ## 2. Digest
 
@@ -65,7 +73,7 @@ will load at the right moment**:
 |---|---|---|
 | **skill** | A gap or friction in a skill the session ran | `~/git/ai-engineering/skills/<name>/SKILL.md`. Resolve with `readlink -f <config>/skills/<name>` |
 | **tune description** | A skill that fit the moment but did not trigger | Same file, `description` line, plus its README row |
-| **repo instructions** | A fact or rule specific to this repo | The cwd repo's `AGENTS.md`, or `CLAUDE.md` when there is no `AGENTS.md` |
+| **repo instructions** | A fact or rule specific to this repo | The cwd repo's `AGENTS.md`, or `CLAUDE.md` / `GEMINI.md` when there is no `AGENTS.md` |
 | **AGENTS template** | A standard that should hold in every repo | `~/git/ai-engineering/docs/AGENTS-TEMPLATE.md`, standardized sections only |
 | **memory** | A durable fact about the user, their way of working, or the project, not recorded in any file | This project's memory folder, per the memory rules in the system prompt. Memory is per project: say so when a preference is wider than this repo, and route it to the AGENTS template instead if it should apply everywhere |
 | **suggestion** | Anything a mechanism would enforce better than prose: a hook, a `settings.json` entry, a script, a lint rule, a frontmatter flag. Also a lesson about a skill this user does not own | Nothing is written. Shown to the user only |

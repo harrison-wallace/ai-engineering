@@ -16,6 +16,7 @@ Kubernetes, and app services (APIs, workers, queues, LLM calls, agents). You wri
 - [States](#states)
 - [Flows](#flows)
 - [Modes](#modes)
+- [AWS style](#aws-style)
 - [draw.io](#drawio)
 - [Audience](#audience)
 - [Trust boundaries](#trust-boundaries)
@@ -84,9 +85,13 @@ Boundaries are nested rounded rectangles. A part's `boundary` lists them from th
 | Mixed | Each stack's boundary side by side, with labelled edges between them | For example, a home host that pushes backups to S3. |
 
 Label a boundary with its kind and name: `HOST · DEV-BOX`, `NETWORK · PROXY`, `VPC · 10.0.0.0/16`.
-For AWS, add `"kind"` to the boundary, and the draw.io file uses the AWS group style for it:
-`aws-cloud`, `account`, `region`, `vpc`, `az`, `public-subnet`, `private-subnet`,
-`security-group`, or `on-prem`. The page ignores it.
+For AWS, add `"kind"` to the boundary, and both the page and the draw.io file draw it in the AWS
+group style (its colour, dash, and group icon): `aws-cloud`, `account`, `region`, `vpc`, `az`,
+`public-subnet`, `private-subnet`, `security-group`, or `on-prem`.
+
+For an AWS network, follow the AWS convention: a subnet is a boundary (`public-subnet` or
+`private-subnet`) nested in its AZ, not a part. Put what runs in the subnet inside it. When a
+subnet holds nothing yet, put a `route_table` part in it for the table it uses.
 Keep the parts of one boundary in one block of lanes and rows. `check` warns when two sibling
 boundaries overlap.
 
@@ -126,10 +131,13 @@ draw.io name:
 `aurora`, `elasticache`, `ecs`, `fargate`, `eks`, `ec2`, `cloudfront`, `route_53`, `alb`,
 `cognito`, `secrets_manager`, `cloudwatch`, `bedrock`, and the rest of `drawio.py`'s `ICONS`.
 Common names (`opensearch`, `msk`, `kms`, `ssm`, `dynamodb_table`) map to the right icon. `check`
-warns about a name it does not know. The page shows an icon only after `scripts/aws-icons.py
-fetch` has put the official package in a cache folder outside the repo (it needs the network, and
-the AWS icon terms apply). Without the cache the page draws plain boxes, and the draw.io file is
-not affected. A name with no AWS icon (`user`, `client`) is drawn as a plain box.
+warns about a name it does not know. VPC parts: `internet_gateway`, `nat_gateway`, `route_table`,
+`network_access_control_list`, `endpoints`, `peering`, `transit_gateway`, `transit_gateway_attachment`,
+`vpn_gateway`, `customer_gateway`, `vpn_connection`, `elastic_network_interface`,
+`elastic_ip_address`, `flow_logs`. On the page, icons use the official cache after
+`scripts/aws-icons.py fetch` (when present, subject to AWS icon terms) and otherwise fall back to
+`assets/aws-icons.json`, which `scripts/aws_icons.py` harvests from draw.io once (run it again only
+after adding a name to `ICONS`). A name with no AWS icon (`user`, `client`) is drawn as a plain box.
 
 `ref` (optional) is the part's identity in `infra-inventory.py --refs`, such as `compose:api`.
 See [Refs and drift](#refs-and-drift).
@@ -208,6 +216,38 @@ gets one page per mode. Every part keeps its place in every mode.
 - A flow runs in every mode unless it has `only`, and each of its steps needs parts that are in
   all of the flow's modes. `check` says when a step uses a part that a mode leaves out.
 - When the two shapes share less than half their parts, draw two specs instead.
+
+## AWS style
+
+Add `"style": "aws"` at the top of a spec to draw an AWS diagram the way AWS reference
+architectures do. There is no formal AWS diagram standard, but these conventions are near
+universal (AWS Architecture Icons usage notes, AWS reference architecture diagrams, and the AWS
+Networking Best Practices conventions page, aws.github.io/aws-networking-best-practices):
+
+| Convention | What the script does |
+|---|---|
+| Official icons, unmodified, used only for what they are | Parts draw the harvested AWS icons as published. Give every AWS part an `icon` |
+| White background, dark text (`#16191F`) | The SVG has its own white panel, whatever the page theme |
+| Short labels, centred under the icon, regular weight, 12 px or more | A part is its icon with `label` and `sub` centred under it, and no box |
+| Nesting: AWS Cloud, Region, VPC, Availability Zone, Subnet, resources | Boundaries with an AWS `kind`, in that order. Subnets are boundaries, not parts |
+| Internet and users at the top (north), internal resources lower (south) | Lanes run down the page: `clients` at the top, then `edge`, `compute`, `data`, `external` |
+| Multi-AZ shown side by side (east to west) | Rows run across the page: put each AZ's parts on their own rows |
+| Solid lines for primary paths, dashed for secondary or async, at least 1 pt, open arrows | `request` is solid, `event`, `deploy`, and `scrape` are dashed or dotted. Lines are 1.5 px with open arrowheads |
+| Do not use colour as the only signal | States add a frame shape (dashed, dotted, red with a strike), not only a colour |
+| Keep it simple: split a crowded diagram | The 20-part and 6-per-lane limits apply as usual |
+
+In this style a `building` part has a blue label, and a `planned`, `removed`, or `unconfirmed`
+part has a frame and, when planned, a faded icon. `built` parts are drawn plain, as AWS draws
+them. Tier layout: put one tier per lane (public subnets in `compute`, private in `data`), and
+one AZ per block of rows. Put the internet gateway in the region boundary but not the VPC, so it
+sits on the VPC's edge. Leave edge labels off where a part's `sub` already says the route.
+
+**On a phone.** Two AZs side by side are about 450 px wide, so a phone must shrink the labels
+below 12 px or scroll. The narrow layout keeps them at 12 px: it stacks the columns into one,
+in row order, and each tier of each column gets its own line. `diagram.py svg --narrow` draws
+it. `responsive()` returns both SVGs in one box and swaps them with a container query, so the
+narrow one shows only when the box is narrower than the wide SVG. Keep the parts of one AZ in
+the same rows, so they stay together when the layout stacks them.
 
 ## draw.io
 

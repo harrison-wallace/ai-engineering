@@ -130,6 +130,12 @@ claude -p --model <sonnet|opus|haiku> --effort <level> \
 If `claude` is missing, offer only `self` and `grok`. Under the Grok host, `self` is the host
 itself.
 
+When this session runs under **Antigravity (Gemini)**, replace Claude subagent calls with
+`invoke_subagent` (`TypeName: "self"`): `cheap` → `Model: "flash_lite"`, `balanced` / `speed` →
+`Model: "flash"`, `accuracy` → `Model: "pro"` (or `"inherit"`). For `a/b`, you can pair Gemini
+subagents (using `Workspace: "share"` or temp worktrees), pair with `grok`, or call headless
+`claude -p` above when the user wants a cross-family comparison.
+
 ## 4. Review (main agent)
 
 Never trust an implementer's report alone. **Capture the handover before you touch anything**,

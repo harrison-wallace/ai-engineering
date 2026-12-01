@@ -25,16 +25,17 @@ List what can run here, and when to use each one. **Report only.** Do not run an
 Run the bundled script. It is read-only, and it reads the files fresh each time:
 
 ```bash
-python3 -I <skill-dir>/scripts/list.py "$PWD"
+python3 -I <skill-dir>/scripts/list.py "$PWD"                      # Claude Code
+python3 -I <skill-dir>/scripts/list.py --host antigravity "$PWD"   # Antigravity
 ```
 
 It prints TSV: `source`, `group`, `name`, `description`, `note`.
 
 | Source | Where it comes from |
 |---|---|
-| `repo` | `<project>/.claude/skills/*/SKILL.md` and `<project>/.claude/commands/*.md` |
-| `mine` | `<config>/skills/*` links into `~/git/ai-engineering`. `group` is its README section |
-| `local` | Anything else in `<config>/skills/` or `<config>/commands/` |
+| `repo` | Claude Code: `<project>/.claude/skills/*/SKILL.md` and `.claude/commands/*.md`. Antigravity: `<project>/.agents/skills/*/SKILL.md` (and `.agents/skills.json`) |
+| `mine` | Skills resolving into `~/git/ai-engineering/skills` (`<config>/skills/*` links, or `~/.gemini/config/skills.json` / `~/.gemini/config/skills/`). `group` is its README section |
+| `local` | Anything else in `<config>/skills/`, `<config>/commands/`, or `~/.agents/skills/` |
 | `plugin` | Installed plugins: the entry for this project, else the user entry. `group` is the plugin |
 
 **Built-in skills have no files on disk.** Take them from the skill list in this session's

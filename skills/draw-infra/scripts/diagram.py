@@ -7,7 +7,7 @@ Usage:
   diagram.py page  <spec.json> <out-dir>       write <out-dir>/index.html: diagram, build-up,
                                                one tab per flow, and a parts table
   diagram.py md    <spec.json> [<out.md>]      the companion Markdown (stdout when no path)
-  diagram.py svg   <spec.json> [--upto N] [--flow ID --step K] [--uid ID] [--mode ID] [--icons]
+  diagram.py svg   <spec.json> [--upto N] [--flow ID --step K] [--uid ID] [--mode ID] [--icons] [--narrow]
                                                one SVG in a <div class="dia"> scroll box, to
                                                embed in another skill's page
   diagram.py drawio <spec.json> <out.drawio> [--png <out.png>]
@@ -22,13 +22,16 @@ Usage:
 --flow and --step (from 1) draw one step of a flow. --uid gives the arrow marker a unique id,
 so several SVGs can share one page. --mode draws one mode of a spec with modes (default: the
 first). --icons first prints the hidden <svg> of AWS icon symbols that the parts' `icon` fields
-use (once per page), when `aws-icons.py fetch` has been run.
+use (once per page), when `aws-icons.py fetch` has been run. --narrow (AWS style) stacks the
+columns into one, for a phone.
 
-Other scripts import it: render_svg(), check(), page(), markdown(), SVG_CSS.
+Other scripts import it: render_svg(), responsive(), check(), page(), markdown(), SVG_CSS.
+responsive() gives the wide SVG plus a narrow one, and swaps them by the width of their box.
 """
 import html
 import importlib.util
 import json
+from contextlib import contextmanager
 import os
 import re
 import shutil
@@ -41,6 +44,8 @@ DYNAMIC_JS = os.path.join(HERE, "..", "..", "serve-page", "assets", "dynamic.js"
 THEME_CSS = os.path.join(HERE, "..", "..", "serve-page", "assets", "theme.css")
 FONTS = os.path.join(HERE, "..", "..", "serve-page", "assets", "fonts")
 
+AWS_ICONS = os.path.join(HERE, "..", "assets", "aws-icons.json")  # made once by aws_icons.py
+
 LANES = ["clients", "edge", "compute", "data", "external"]
 KINDS = {"client", "edge", "compute", "data", "queue", "schedule", "external"}
 STATES = {"built", "building", "planned", "removed", "unconfirmed"}
@@ -49,6 +54,8 @@ TRUST_TAGS = ("public", "iam", "data")
 ACCOUNT_ID = re.compile(r"(?<!\d)\d{12}(?!\d)")
 BOX_W, BOX_H, PAD, LABEL = 150, 50, 9, 15
 LEVEL = PAD + LABEL
+LANE_PAD, ROW_PAD = PAD, LEVEL  # room per boundary level between lanes, and between rows
+AWS_W, AWS_H = 170, 82          # style "aws": an icon with its label centred under it
 MAX_IN_LANE, MAX_PARTS, MAX_FLOWS, MAX_STEPS, MAX_MODES = 6, 20, 6, 12, 4
 PER_MODE = {"part": {"label", "sub", "caption", "source"}, "edge": {"label"}}
 SECRET = re.compile(r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{30,}|"
@@ -67,7 +74,7 @@ def sibling(name, file):
 def icon_lib():
     """The aws-icons module when the icon package is cached, else None."""
     try:
-        lib = sibling("aws_icons", "aws-icons.py")
+        lib = sibling("aws_icons_cache", "aws-icons.py")
     except (OSError, ImportError, SyntaxError):
         return None
     return lib if lib.ready() else None
@@ -86,9 +93,60 @@ def read(p):
 
 
 # ---------- layout ----------
+def lane_key(lane):
+    """Sort order of a lane. A narrow layout names its lanes "<row>|<lane>" (see placed)."""
+    row, _, name = lane.rpartition("|")
+    return (int(row) if row else 0, LANES.index(name))
+
+
 def lane_index(parts):
-    lanes = [l for l in LANES if any(p["lane"] == l for p in parts)]
+    lanes = sorted({p["lane"] for p in parts}, key=lane_key)
     return lanes, {l: i for i, l in enumerate(lanes)}
+
+
+def is_aws(m):
+    return isinstance(m, dict) and m.get("style") == "aws"
+
+
+@contextmanager
+def geometry(m, phase):
+    """Box size and boundary room for one spec. Style "aws" lays out with the lanes running down
+    the page (internet at the top, AZs side by side): the layout runs on swapped sides, and
+    placed() turns the result. phase is "layout" (swapped) or "render" (as drawn)."""
+    global BOX_W, BOX_H, LANE_PAD, ROW_PAD
+    saved = (BOX_W, BOX_H, LANE_PAD, ROW_PAD)
+    if is_aws(m):
+        BOX_W, BOX_H = (AWS_H, AWS_W) if phase == "layout" else (AWS_W, AWS_H)
+        LANE_PAD, ROW_PAD = (LEVEL, PAD) if phase == "layout" else (PAD, LEVEL)
+    try:
+        yield
+    finally:
+        BOX_W, BOX_H, LANE_PAD, ROW_PAD = saved
+
+
+def _swap_d(d):
+    def tok(mt):
+        c, rest = mt.group(1), mt.group(2)
+        if c == "M":
+            a, b = rest.split(",")
+            return f"M{b},{a}"
+        return ("V" if c == "H" else "H") + rest
+    return re.sub(r"([MHV])([-\d.,]+)", tok, d)
+
+
+def _swap_spot(spot):
+    lx, ly, anchor = spot
+    if anchor == "middle":  # was above a horizontal line: now beside a vertical one
+        return (ly + 11, lx + 4, "start")
+    return (ly, lx - 10, "middle")  # was beside a vertical line: now above a horizontal one
+
+
+def transpose(lay):
+    for p in lay["parts"]:
+        p["x"], p["y"] = p["y"], p["x"]
+    lay["routed"] = [(e, _swap_d(d), _swap_spot(spot)) for e, d, spot in lay["routed"]]
+    lay["width"], lay["height"] = lay["height"], lay["width"]
+    return lay
 
 
 def plan_routes(parts, edges, byid):
@@ -139,33 +197,41 @@ def layout(parts, plans):
             common += 1
         return (len(ca) - common) + (len(cb) - common)
 
-    xs, x = {}, 20 + LEVEL
+    def depth(ps):  # nested boxes need room outside the parts on the diagram's edge
+        return max((len(p.get("boundary", [])) for p in ps), default=0)
+    rows = sorted({p["row"] for p in parts})
+    edge_rows = ([p for p in parts if p["row"] == rows[0]], [p for p in parts if p["row"] == rows[-1]])
+    side = max(LEVEL, depth(by_lane[lanes[0]]) * LANE_PAD + 4)
+    right = max(LEVEL, depth(by_lane[lanes[-1]]) * PAD + 4)
+    top = max(2 * LEVEL if ROW_PAD == LEVEL else LEVEL, depth(edge_rows[0]) * ROW_PAD + 4)
+    bottom = max(2 * LEVEL, depth(edge_rows[1]) * PAD + 4)
+    xs, x = {}, 20 + side
     for i, l in enumerate(lanes):
         if i:
             need = max((change(a, b) for a in by_lane[lanes[i - 1]] for b in by_lane[l]), default=0)
-            x += BOX_W + max(need * PAD + 2 * PAD + 10 * in_gap.get(i - 1, 0), 40)
+            x += BOX_W + max(need * LANE_PAD + 2 * PAD + 10 * in_gap.get(i - 1, 0), 40)
         xs[l] = x
     side_gap = 10 * in_gap.get(len(lanes) - 1, 0)
-    width = x + BOX_W + 20 + LEVEL + side_gap
+    width = x + BOX_W + 20 + right + side_gap
     rows = sorted({p["row"] for p in parts})
     in_ch = {}
     for _, _, _, kind, _, ch in plans:
         if ch is not None:
             in_ch[ch] = in_ch.get(ch, 0) + 1
-    ys, y = {}, 20 + 2 * LEVEL
+    ys, y = {}, 20 + top
     for i, r in enumerate(rows):
         if i:
             a_row = [p for p in parts if p["row"] == rows[i - 1]]
             b_row = [p for p in parts if p["row"] == r]
             need = max((change(a, b) for a in a_row for b in b_row), default=0)
-            y += BOX_H + max(30, need * LEVEL + 16 + 8 * in_ch.get(i, 0))
+            y += BOX_H + max(30, need * ROW_PAD + 16 + 8 * in_ch.get(i, 0))
         ys[r] = y
     for p in parts:
         p["x"], p["y"] = xs[p["lane"]], ys[p["row"]]
     gaps = {i: (xs[lanes[i]] + BOX_W, xs[lanes[i + 1]]) for i in range(len(lanes) - 1)}
     gaps[len(lanes) - 1] = (xs[lanes[-1]] + BOX_W, xs[lanes[-1]] + BOX_W + 2 * PAD + side_gap + 10)
     chans = {i: (ys[rows[i - 1]] + BOX_H, ys[rows[i]]) for i in range(1, len(rows))}
-    return width, y + BOX_H + 20 + 2 * LEVEL, gaps, chans
+    return width, y + BOX_H + 20 + bottom, gaps, chans
 
 
 def boundary_rects(parts, meta):
@@ -264,19 +330,69 @@ def valid_map(m):
     return parts, edges, bad
 
 
-def placed(m):
-    """Lay out the whole spec once: parts with x and y, edges with their paths and label spots."""
+def placed(m, narrow=False):
+    """Lay out the whole spec once: parts with x and y, edges with their paths and label spots.
+
+    narrow=True (AWS style only) stacks the columns: each (row, lane) pair becomes its own tier,
+    in row order, so a phone shows one part per line at full label size.
+    """
     parts, edges, bad = valid_map(m)
     if not parts:
         return None
+    if narrow and is_aws(m):
+        for p in parts:
+            p["lane"], p["row"] = f'{p["row"]}|{p["lane"]}', 0
     byid = {p["id"]: p for p in parts}
-    plans = plan_routes(parts, edges, byid)
-    width, height, gaps, chans = layout(parts, plans)
-    slots, routed = Slots(), []
-    for plan in plans:
-        d, spot = route(plan, gaps, chans, slots)
-        routed.append((plan[0], d, spot))
-    return {"parts": parts, "byid": byid, "routed": routed, "width": width, "height": height, "bad": bad}
+    with geometry(m, "layout"):
+        plans = plan_routes(parts, edges, byid)
+        width, height, gaps, chans = layout(parts, plans)
+        slots, routed = Slots(), []
+        for plan in plans:
+            d, spot = route(plan, gaps, chans, slots)
+            routed.append((plan[0], d, spot))
+    lay = {"parts": parts, "byid": byid, "routed": routed, "width": width, "height": height, "bad": bad}
+    return transpose(lay) if is_aws(m) else lay
+
+
+# ---------- AWS icons (page SVG) ----------
+_ICONS = None
+MONO = "#232F3D"  # the dark client/server icons: drawn in the text colour on the page instead
+
+
+def aws_icons():
+    """The harvested icon set, or empty sets when aws_icons.py has not been run."""
+    global _ICONS
+    if _ICONS is None:
+        try:
+            with open(AWS_ICONS, encoding="utf-8") as fh:
+                _ICONS = json.load(fh)
+        except (OSError, json.JSONDecodeError):
+            _ICONS = {"icons": {}, "groups": {}}
+    return _ICONS
+
+
+def part_icon(name, mono=True):
+    """The inline SVG for a part's `icon` (32x32, at the origin), or ''."""
+    if not name:
+        return ""
+    from drawio import ALIAS  # late: drawio imports this module
+    got = aws_icons()["icons"].get(ALIAS.get(str(name), str(name)))
+    if not got:
+        return ""
+    svg = got["svg"]
+    if mono and MONO.lower() in svg.lower():
+        svg = re.sub(MONO, "currentColor", svg, flags=re.I)
+    return svg
+
+
+def group_icon(kind):
+    """The inline SVG (25x25, at the origin, in currentColor) for an AWS boundary kind, or ''."""
+    if not kind:
+        return ""
+    from drawio import GROUPS
+    gr = GROUPS.get(kind, ("",))[0]
+    got = aws_icons()["groups"].get(gr) if gr else None
+    return got["svg"] if got else ""
 
 
 # ---------- SVG ----------
@@ -358,15 +474,20 @@ def trust_marks(p, x, y):
     return out
 
 
-def render_svg(m, decisions=(), *, upto=None, flow=None, step=None, uid="arr", label="Infra map", mode=None,
-               icons=False):
+def render_svg(m, decisions=(), **kw):
+    with geometry(m, "render"):
+        return _render_svg(m, decisions, **kw)
+
+
+def _render_svg(m, decisions=(), *, upto=None, flow=None, step=None, uid="arr", label="Infra map", mode=None,
+                icons=False, narrow=False):
     """One SVG for the spec. Returns (svg, dropped ids). The default call draws the whole map.
 
     In a spec with modes, `mode` picks one (the first by default). mode="*" draws every mode in
     one SVG: an element missing from a mode, or a label that differs in it, carries the class
     not-<mode>, and the page hides it with body[data-mode].
     """
-    lay = placed(m)
+    lay = placed(m, narrow)
     if not lay:
         return "", valid_map(m)[2]
     parts, byid = lay["parts"], lay["byid"]
@@ -403,15 +524,30 @@ def render_svg(m, decisions=(), *, upto=None, flow=None, step=None, uid="arr", l
             used.update((s.get("from"), s.get("to")))
             pairs.add(frozenset((s.get("from"), s.get("to"))))
         now_pair = frozenset((st.get("from"), st.get("to")))
-    out = [f'<svg viewBox="0 0 {lay["width"]} {lay["height"]}" width="100%" role="img" aria-label="{esc(label)}">',
+    aws = is_aws(m)
+    head = ('<path d="M1,1 L9,5 L1,9" fill="none" stroke="currentColor" stroke-width="1.5"/>' if aws
+            else '<path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>')  # AWS style: open arrows
+    out = [f'<svg viewBox="0 0 {lay["width"]} {lay["height"]}" width="100%" role="img" aria-label="{esc(label)}"'
+           + (' class="aws"' if aws else "") + ">",
            f'<defs><marker id="{esc(uid)}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" '
-           'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>']
+           f'orient="auto-start-reverse">{head}</marker></defs>']
+    if aws:
+        out.append(f'<rect class="paper" x="0" y="0" width="{lay["width"]}" height="{lay["height"]}"/>')
+    blabels = []
     for path, (x0, y0, x1, y1), blabel in boundary_rects(visible, m.get("boundaries", {})):
         bins = [i for i in (ids or [None]) if any(i in pins[p["id"]] for p in visible
                                                   if tuple(p.get("boundary", []))[:len(path)] == path)]
         h = hide(bins)
-        out.append(f'<g class="bnd-g{h}"><rect class="bnd" x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}" rx="10"/>'
-                   f'<text class="bnd-label" x="{x0 + 8}" y="{y0 + 12}">{esc(blabel)}</text></g>')
+        bmeta = m.get("boundaries", {}).get(path[-1]) if isinstance(m.get("boundaries"), dict) else None
+        kind = bmeta.get("kind") if isinstance(bmeta, dict) else None
+        gi = group_icon(kind)
+        kcls = f" k-{esc(kind)}" if kind else ""
+        gs = 0.88 if aws else 0.72
+        icon = (f'<g class="gicon" transform="translate({x0},{y0}) scale({gs})">{gi}</g>' if gi else "")
+        out.append(f'<g class="bnd-g{kcls}{h}"><rect class="bnd" x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}" '
+                   f'rx="{0 if kind else 10}"/>{icon}</g>')
+        blabels.append(f'<g class="bnd-g{kcls}{h}"><text class="bnd-label" x="{x0 + ((28 if aws else 24) if gi else 8)}" '
+                       f'y="{y0 + 14}">{esc(blabel)}</text></g>')  # drawn over the lines, with a halo
     newest = shown_lanes[-1] if shown_lanes and len(shown_lanes) > 1 else None
     fresh = {p["id"] for p in visible if p["lane"] == newest}
     labels = []
@@ -450,6 +586,7 @@ def render_svg(m, decisions=(), *, upto=None, flow=None, step=None, uid="arr", l
         for text, group in texts_by:
             if text:
                 labels.append((f"elabel {st_cls}{fcls}{hide(group)}", lx, ly, anchor, text, set(group)))
+    out.extend(blabels)
     for p in visible:
         x, y = p["x"], p["y"]
         ins = pins[p["id"]]
@@ -467,16 +604,29 @@ def render_svg(m, decisions=(), *, upto=None, flow=None, step=None, uid="arr", l
             if p["id"] == st.get("to"):
                 badge = (f'<g class="badge"><circle cx="{x}" cy="{y}" r="9"/>'
                          f'<text x="{x}" y="{y + 3.5}">{step}</text></g>')
-        room = BOX_W - (34 if p.get("kind") == "schedule" else 20)
-        use, off = "", 0
-        if lib and p.get("icon") and lib.usable(p["icon"]):
-            use = (f'<use href="#{lib.sym_id(p["icon"])}" x="{x + 10}" y="{y + 13}" width="24" height="24"/>')
-            off, room = 28, room - 28
+        sym = lib.sym_id(p["icon"]) if (lib and p.get("icon") and lib.usable(p["icon"])) else ""
+        pi = "" if sym else part_icon(p.get("icon"), mono=not aws)  # AWS style: icons as published, on white
+        has_icon = bool(sym or pi)
         q = " ?" if p.get("state") == "unconfirmed" else ""
+        if aws:  # the icon, with a short label centred under it; a frame only to show a state
+            icon_el = (f'<use href="#{sym}" x="{x + BOX_W / 2 - 20}" y="{y + 6}" width="40" height="40"/>' if sym else
+                       f'<g class="picon" transform="translate({x + BOX_W / 2 - 20},{y + 6}) scale(1.25)">{pi}</g>' if pi else "")
+            shape = (f'<rect class="frame{"" if has_icon else " plain"}" x="{x}" y="{y}" width="{BOX_W}" height="{BOX_H}" rx="4"/>'
+                     + icon_el)
+            tx, room = x + BOX_W / 2, BOX_W - 8
+            ly, sy = (y + 61, y + 75) if has_icon else (y + BOX_H / 2 - 2, y + BOX_H / 2 + 14)
+        else:
+            tx = x + (38 if sym else 46 if pi else 10)
+            room = BOX_W - (34 if p.get("kind") == "schedule" else 20) - (28 if sym else 36 if pi else 0)
+            ly, sy = y + 22, y + 38
+            if sym:
+                shape += f'<use href="#{sym}" x="{x + 10}" y="{y + 13}" width="24" height="24"/>'
+            elif pi:
+                shape += f'<g class="picon" transform="translate({x + 8},{y + 9})">{pi}</g>'
         out.append(f'<g class="part-g {esc(p.get("state", "built"))}{fcls}{hide(ins)}" data-id="{esc(p["id"])}">'
-                   f'<title>{esc(val(p, "caption", ins[0]) or "")}</title>{shape}{strike}{use}'
-                   + texts(p, "label", ins, lambda v: fit((v or p["id"]) + q, 12, room, "lbl", x + 10 + off, y + 22))
-                   + texts(p, "sub", ins, lambda v: fit(v, 11, BOX_W - 20 - off, "sub", x + 10 + off, y + 38))
+                   f'<title>{esc(val(p, "caption", ins[0]) or "")}</title>{shape}{strike}'
+                   + texts(p, "label", ins, lambda v: fit((v or p["id"]) + q, 12, room, "lbl", tx, ly))
+                   + texts(p, "sub", ins, lambda v: fit(v, 12 if aws else 11, room, "sub", tx, sy))
                    + f"{trust_marks(p, x, y) if trust else ''}{flag}{badge}</g>")
     out.extend(place_labels(labels))  # on top of the boxes and lines, with a halo
     per_part = {}
@@ -517,8 +667,44 @@ def label_spots(labels):
 
 
 SVG_CSS = """svg{display:block;color:var(--fg)}
+.dia-pair{container-type:inline-size}.dia-narrow{display:none}
 svg .bnd{fill:none;stroke:var(--line);stroke-width:1.2}
-svg .bnd-label{font:600 11px var(--sans,system-ui);fill:var(--muted)}
+svg .bnd-label{font:600 11px var(--sans,system-ui);fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+svg .gicon{color:var(--muted)}svg .picon{color:var(--fg)}
+svg .planned .picon,svg .unconfirmed .picon{opacity:.4}
+svg .k-aws-cloud .bnd{stroke:var(--fg)}svg .k-aws-cloud .bnd-label,svg .k-aws-cloud .gicon{fill:var(--fg);color:var(--fg)}
+svg .k-account .bnd{stroke:#E7157B}svg .k-account .bnd-label{fill:#F06AAB}svg .k-account .gicon{color:#E7157B}
+svg .k-region .bnd{stroke:#00A4A6;stroke-dasharray:4 3}svg .k-region .bnd-label{fill:#2CC5C7}svg .k-region .gicon{color:#00A4A6}
+svg .k-vpc .bnd{stroke:#8C4FFF}svg .k-vpc .bnd-label{fill:#B28CFF}svg .k-vpc .gicon{color:#8C4FFF}
+svg .k-az .bnd{stroke:#3D9BE0;stroke-dasharray:4 3}svg .k-az .bnd-label{fill:#5DB0EA}
+svg .k-public-subnet .bnd{stroke:#7AA116;fill:rgba(122,161,22,.08)}svg .k-public-subnet .bnd-label{fill:#9BC53D}svg .k-public-subnet .gicon{color:#7AA116}
+svg .k-private-subnet .bnd{stroke:#00A4A6;fill:rgba(0,164,166,.08)}svg .k-private-subnet .bnd-label{fill:#2CC5C7}svg .k-private-subnet .gicon{color:#00A4A6}
+svg .k-security-group .bnd{stroke:#DD344C}svg .k-security-group .bnd-label{fill:#F0707F}
+svg .k-on-prem .bnd{stroke:#7D8998}svg .k-on-prem .bnd-label,svg .k-on-prem .gicon{fill:#A3AEBB;color:#7D8998}
+svg.aws{color:#16191F}svg.aws .paper{fill:#FFFFFF}
+svg.aws .lbl,svg.aws .sub,svg.aws .bnd-label,svg.aws .elabel{font-family:"Amazon Ember",Arial,Helvetica,sans-serif;font-weight:400}
+svg.aws .lbl{font-size:12px;fill:#16191F;text-anchor:middle}svg.aws .sub{font-size:12px;fill:#545B64;text-anchor:middle}
+svg.aws .bnd-label{font-size:12px;stroke:#FFFFFF}svg.aws .k-public-subnet .bnd-label{stroke:#F2F6E8}svg.aws .k-private-subnet .bnd-label{stroke:#E6F6F7}svg.aws .bnd{stroke-width:1.5}
+svg.aws .frame{fill:none;stroke:none}svg.aws .frame.plain{stroke:#545B64;stroke-width:1.5;fill:#FFFFFF}
+svg.aws .building .lbl{fill:#0972D3}
+svg.aws .planned .frame{stroke:#8D9399;stroke-width:1.5;stroke-dasharray:5 4}svg.aws .planned .lbl,svg.aws .planned .sub{fill:#8D9399}
+svg.aws .planned .picon,svg.aws .unconfirmed .picon{opacity:.35}
+svg.aws .removed .frame{stroke:#D91515;stroke-width:1.5}svg.aws .strike{stroke:#D91515}
+svg.aws .unconfirmed .frame{stroke:#8D9399;stroke-width:1.5;stroke-dasharray:2 3}svg.aws .unconfirmed .lbl{fill:#8D9399}
+svg.aws .edge{stroke:#16191F;stroke-width:1.5}svg.aws .edge.building{stroke:#0972D3}
+svg.aws .edge.planned,svg.aws .edge.unconfirmed{stroke:#8D9399}svg.aws .edge.removed{stroke:#D91515}
+svg.aws .elabel{font-size:11px;fill:#16191F;stroke:#FFFFFF}svg.aws .elabel.building{fill:#0972D3}
+svg.aws .flow-now .edge{stroke:#0972D3;color:#0972D3}svg.aws .elabel.flow-now{fill:#0972D3}
+svg.aws .gicon{opacity:1}
+svg.aws .k-aws-cloud .bnd{stroke:#232F3E}svg.aws .k-aws-cloud .bnd-label{fill:#232F3E}svg.aws .k-aws-cloud .gicon{color:#232F3E}
+svg.aws .k-account .bnd{stroke:#CD2264}svg.aws .k-account .bnd-label{fill:#CD2264}svg.aws .k-account .gicon{color:#CD2264}
+svg.aws .k-region .bnd{stroke:#00A4A6;stroke-dasharray:4 3}svg.aws .k-region .bnd-label{fill:#147EBA}svg.aws .k-region .gicon{color:#00A4A6}
+svg.aws .k-vpc .bnd{stroke:#8C4FFF}svg.aws .k-vpc .bnd-label{fill:#8C4FFF}svg.aws .k-vpc .gicon{color:#8C4FFF}
+svg.aws .k-az .bnd{stroke:#147EBA;stroke-dasharray:4 3}svg.aws .k-az .bnd-label{fill:#147EBA}
+svg.aws .k-public-subnet .bnd{stroke:#7AA116;fill:#F2F6E8}svg.aws .k-public-subnet .bnd-label{fill:#248814}svg.aws .k-public-subnet .gicon{color:#7AA116}
+svg.aws .k-private-subnet .bnd{stroke:#00A4A6;fill:#E6F6F7}svg.aws .k-private-subnet .bnd-label{fill:#147EBA}svg.aws .k-private-subnet .gicon{color:#00A4A6}
+svg.aws .k-security-group .bnd{stroke:#DD344C}svg.aws .k-security-group .bnd-label{fill:#DD344C}
+svg.aws .k-on-prem .bnd{stroke:#5A6C86}svg.aws .k-on-prem .bnd-label{fill:#5A6C86}svg.aws .k-on-prem .gicon{color:#5A6C86}
 svg .part{fill:var(--card);stroke:var(--fg);stroke-width:1.5}svg .part.ext{fill:var(--bg);stroke-dasharray:3 3;stroke:var(--muted)}
 svg .drum,svg .clock{fill:none;stroke:var(--fg);stroke-width:1}svg .edgebar{stroke:var(--fg);stroke-width:4}
 svg .lbl{font:600 12px var(--sans,system-ui);fill:var(--fg)}
@@ -778,6 +964,11 @@ def check(m):
                                 f"Give the flow `\"only\": [...]` with the modes it runs in")
     if errs:
         return errs, warns
+    with geometry(m, "render"):
+        return errs, _layout_warns(m, warns)
+
+
+def _layout_warns(m, warns):
     lay = placed(m)
     if lay:
         boxes = {p["id"]: (p["x"], p["y"], p["x"] + BOX_W, p["y"] + BOX_H) for p in lay["parts"]}
@@ -794,7 +985,7 @@ def check(m):
                 if not nested and ra[0] < rb[2] and rb[0] < ra[2] and ra[1] < rb[3] and rb[1] < ra[3]:
                     warns.append(f"boundaries {'/'.join(pa)} and {'/'.join(pb)} overlap: "
                                  "keep each boundary's parts in a block of lanes and rows")
-    return errs, warns
+    return warns
 
 
 # ---------- page ----------
@@ -825,10 +1016,28 @@ def cls_attr(c):
     return f' class="{c}"' if c else ""
 
 
-def boxed(svg, width):
-    """Wrap an SVG so a phone scrolls it inside its own box at 80% size, not squeezed to fit."""
-    return (f'<div class="dia">' + svg.replace("<svg ", f'<svg style="min-width:{width * 0.8 / 16:.1f}rem" ', 1)
+def boxed(svg, width, scale=0.8):
+    """Wrap an SVG so a phone scrolls it inside its own box at `scale` size, not squeezed to fit."""
+    return (f'<div class="dia">' + svg.replace("<svg ", f'<svg style="min-width:{width * scale / 16:.1f}rem" ', 1)
             + "</div>")
+
+
+def responsive(m, uid="arr", **kw):
+    """(html, dropped ids): the boxed SVG, and for an AWS spec with more than one column, a narrow one too.
+
+    The narrow SVG stacks the columns (placed(narrow=True)), so labels stay 12px on a phone. A
+    container query shows it when the box is narrower than the wide SVG. Both draw at full size.
+    """
+    wide, dropped = render_svg(m, uid=uid, **kw)
+    lay = placed(m)
+    if not lay or not is_aws(m) or len({p["row"] for p in lay["parts"]}) < 2:
+        return (boxed(wide, lay["width"]) if lay else wide), dropped
+    narrow, _ = render_svg(m, uid=f"{uid}-n", narrow=True, **kw)
+    w, box = int(lay["width"]) + 16, f"dp-{re.sub(r'[^A-Za-z0-9_-]', '-', uid)}"
+    swap = (f"<style>@container (max-width:{w}px){{#{box} .dia-wide{{display:none}}"
+            f"#{box} .dia-narrow{{display:block}}}}</style>")
+    return (f'<div class="dia-pair" id="{box}">{swap}<div class="dia-wide">{boxed(wide, lay["width"], 1)}</div>'
+            f'<div class="dia-narrow">{boxed(narrow, placed(m, True)["width"], 1)}</div></div>'), dropped
 
 
 def stepper(frames):
@@ -855,7 +1064,7 @@ def page(m, out_dir):
     defs = lib.symbol_defs(names) if names else ""
     modes = modes_of(m)
     ids = [i for i, _ in modes]
-    full = boxed(render_svg(m, uid="arr-full", label=title, mode="*", icons=True)[0], lay["width"])
+    full = responsive(m, uid="arr-full", label=title, mode="*", icons=True)[0]
     boxes = [f'<label><input type="checkbox" data-layer="{s}" checked> {s.title()}</label>' for s in states
              ] if len(states) > 1 else []
     if trust_on:  # off until ticked: body starts with hide-trust, and dynamic.js flips it
@@ -1188,12 +1397,13 @@ def main(argv):
             print("diagram svg: no such mode", file=sys.stderr)
             return 1
         want = "--icons" in argv
+        narrow = "--narrow" in argv
         svg, _ = render_svg(m, upto=opt(argv, "--upto", int), flow=opt(argv, "--flow"),
                             step=opt(argv, "--step", int), uid=opt(argv, "--uid") or "arr", mode=md,
-                            icons=want)
+                            icons=want, narrow=narrow)
         if want and icon_defs(m):
             print(icon_defs(m))
-        print(boxed(svg, placed(m)["width"]))
+        print(boxed(svg, placed(m, narrow)["width"], 1 if narrow else 0.8))
     return 0
 
 

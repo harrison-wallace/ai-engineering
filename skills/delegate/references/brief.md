@@ -13,6 +13,8 @@ corrupts it.
 - **The working directory**: the repo root, or the worktree path for `a/b`. Tell it to work only
   there.
 - **Conventions** it cannot infer, with one existing file cited as an example.
+- **Shared resources**, for parallel implementers: the port each one may use for a test server,
+  and the files each one owns. Name them, so two implementers never collide.
 - **Acceptance criteria**: the commands to run and the behavior to expect.
 - **For `a/b sonnet-sonnet`**: this side's premise (§ Premises).
 
@@ -35,6 +37,9 @@ Include all of these in every brief:
   was hardened by a bug the newcomer has not hit yet. List the existing helpers you reused.
 - **Give every style constraint a command that checks it**, and run it before you report. For
   example, check a line-length rule with `awk '{print length}' <file> | sort -n | tail -1`.
+- **Stop what you start.** Before you report, stop every server or process you started. Find
+  each listener with `ss -ltnp` and stop that PID. A wrapper such as `npx` can exit and leave its
+  server running. Report each port you used, and that it is free again.
 - **Report**: the files you changed, the commands you ran with their results, and anything you
   could not do.
 

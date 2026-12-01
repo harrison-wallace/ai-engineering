@@ -142,6 +142,12 @@ scripts/install-skill.sh --remove <name> [<name>...]  # remove those links
 - For a profile that needs its own variant of a skill, keep a real folder in that profile, or add
   the variant here under another name.
 
+### Antigravity (Gemini)
+
+Antigravity loads this repo directly through `~/.gemini/config/skills.json` plus a short global
+compatibility rule in `~/.gemini/config/rules/` (no symlinks needed). See
+[docs/ANTIGRAVITY.md](docs/ANTIGRAVITY.md) for the config snippets and host-aware skill notes.
+
 ### README check
 
 `scripts/check-readme.sh` fails when the skills badge does not match the number of `skills/`
@@ -249,6 +255,7 @@ Hooks are wired up through `settings.json` and must stay executable.
   on OpenCode Console, with price, context, benchmarks, and best use. Check its **Updated** date,
   because the catalogue and prices move.
 - [docs/CLAUDE-PROFILES.md](docs/CLAUDE-PROFILES.md): how to set up several Claude Code profiles.
+- [docs/ANTIGRAVITY.md](docs/ANTIGRAVITY.md): how to load and run these skills in Google Antigravity (Gemini).
 
 ## Versioning
 

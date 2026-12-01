@@ -44,8 +44,11 @@ _SVC = {
 ICONS = {name: ("svc", colour) for colour, names in _SVC.items() for name in names.split()}
 # Resource icons (a standalone shape, no frame).
 ICONS.update({n: ("res", "#8C4FFF") for n in
-              "nat_gateway internet_gateway application_load_balancer network_load_balancer endpoints peering".split()})
-ICONS.update({n: ("res", "#232F3D") for n in "client users user mobile_client traditional_server servers".split()})
+              "nat_gateway internet_gateway application_load_balancer network_load_balancer endpoints peering "
+              "route_table network_access_control_list flow_logs vpn_gateway customer_gateway vpn_connection "
+              "transit_gateway_attachment elastic_network_interface elastic_ip_address".split()})
+ICONS.update({n: ("res", "#232F3D") for n in
+              "client users user mobile_client traditional_server servers internet_alt1 internet_alt2 generic_database".split()})
 ALIAS = {"opensearch": "elasticsearch_service", "opensearch_service": "elasticsearch_service",
          "msk": "managed_streaming_for_kafka", "alb": "application_load_balancer",
          "nlb": "network_load_balancer", "elb": "elastic_load_balancing", "kms": "key_management_service",
@@ -64,8 +67,8 @@ GROUPS = {  # boundary kind -> (grIcon or "", stroke, font, fill, dashed)
     "region": ("group_region", "#00A4A6", "#147EBA", "none", 1),
     "vpc": ("group_vpc2", "#8C4FFF", "#AAB7B8", "none", 0),
     "az": ("", "#147EBA", "#147EBA", "none", 1),
-    "public-subnet": ("group_public_subnet", "#7AA116", "#248814", "#F2F6E8", 0),
-    "private-subnet": ("group_private_subnet", "#00A4A6", "#147EBA", "#E6F6F7", 0),
+    "public-subnet": ("group_security_group", "#7AA116", "#248814", "#F2F6E8", 0),  # draw.io's own subnet
+    "private-subnet": ("group_security_group", "#00A4A6", "#147EBA", "#E6F6F7", 0),  # groups use the padlock
     "security-group": ("", "#DD344C", "#DD344C", "none", 0),
     "on-prem": ("group_on_premise", "#5A6C86", "#5A6C86", "none", 0),
 }
@@ -198,7 +201,8 @@ def page_xml(m, lay, mode, pre):
             style = (f"outlineConnect=0;gradientColor=none;html=1;whiteSpace=wrap;fontSize=10;fontStyle=1;"
                      f"container=1;pointerEvents=0;collapsible=0;recursiveResize=0;verticalAlign=top;align=left;"
                      f"strokeColor={stroke};fillColor={fill};fontColor={font};dashed={dashed};"
-                     + (f"shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.{gr};spacingLeft=30;" if gr else
+                     + (f"shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.{gr};spacingLeft=30;"
+                        + ("grStroke=0;" if kind.endswith("-subnet") else "") if gr else
                         "rounded=0;spacingLeft=8;"))
         else:
             style = ("rounded=1;arcSize=10;absoluteArcSize=1;fillColor=none;strokeColor=#9AA3AE;html=1;"
@@ -331,8 +335,8 @@ def verify(text):
     return probs
 
 
-def export_png(src, out, page=1):
-    """Export one page of a .drawio to PNG with the draw.io CLI. Returns (ok, message)."""
+def export_png(src, out, page=1, fmt="png"):
+    """Export one page of a .drawio to PNG (or fmt) with the draw.io CLI. Returns (ok, message)."""
     exe = shutil.which("drawio") or shutil.which("draw.io")
     if not exe:
         return False, "no draw.io CLI (drawio) on PATH, so no PNG"
@@ -350,11 +354,11 @@ def export_png(src, out, page=1):
     work = os.path.expanduser("~/snap/drawio/current/draw-infra") if snap else os.path.dirname(os.path.abspath(out))
     os.makedirs(work, exist_ok=True)
     src_in = os.path.join(work, "in.drawio") if snap else os.path.abspath(src)
-    png = os.path.join(work, "out.png") if snap else os.path.abspath(out)
+    png = os.path.join(work, f"out.{fmt}") if snap else os.path.abspath(out)
     if snap:
         shutil.copyfile(src, src_in)
     try:
-        r = subprocess.run(cmd + ["-x", "-f", "png", "-b", "10", "-p", str(page), "-o", png, src_in],
+        r = subprocess.run(cmd + ["-x", "-f", fmt, "-b", "10", "-p", str(page), "-o", png, src_in],
                            capture_output=True, text=True, timeout=120, env=env)
     except (OSError, subprocess.TimeoutExpired) as e:
         return False, f"draw.io export failed: {e}"

@@ -38,7 +38,7 @@ git tag --sort=-creatordate | head -5
 
 Not a git repo → say so in one line and stop.
 
-Read the repo's rules before deciding anything: `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, and
+Read the repo's rules before deciding anything: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `CONTRIBUTING.md`, and
 the header of `CHANGELOG.md`. Look for a SemVer table, a changelog format, a release flow, a
 pre-flight command, and a git policy. **Every rule found there overrides the defaults below.**
 A rule like "do not bump a version on your own" is satisfied by the user invoking this skill; a
@@ -50,7 +50,7 @@ Check in this order. The first hit wins.
 
 | Found | Do |
 |---|---|
-| A repo-local skill: `.claude/skills/*/SKILL.md` named `release`, `bump*`, or `*version*` — except a copy of `bump-version` itself | Stop and tell the user to run that skill (`/release` etc.). It knows things this one doesn't, and may carry git authorisation this one never has. |
+| A repo-local skill: `.claude/skills/*/SKILL.md` or `.agents/skills/*/SKILL.md` named `release`, `bump*`, or `*version*` — except a copy of `bump-version` itself | Stop and tell the user to run that skill (`/release` etc.). It knows things this one doesn't, and may carry git authorisation this one never has. |
 | `scripts/bump-version.sh` (or `scripts/release*.sh` documented as the bump flow) | Read it first. Run it with the bump type and a one-line summary you wrote. Then expand the stub it leaves (§7) and do §8–§10. Skip any step the script already did. |
 | CI-driven release tooling: `.releaserc*` / `release.config.*` (semantic-release), `release-please-config.json`, `.changeset/` | Do not bump by hand — CI owns the version. For changesets, offer to write a `.changeset/*.md` instead. Otherwise explain and stop. |
 | None | Continue. |

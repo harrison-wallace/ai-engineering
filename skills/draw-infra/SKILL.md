@@ -162,6 +162,9 @@ A skill that shows infra or architecture uses this script, and does not draw its
      their final positions, for a build-up frame. `--flow <id> --step <k>` draws one flow step.
      `--mode <id>` draws one mode of a spec with modes (the first by default). `--icons` prints the
      hidden `<svg>` of AWS icon symbols first (once per page, when the icon cache exists).
+     `--narrow` (AWS style) stacks the columns into one, for a phone. A Python caller can use
+     `responsive()`, which gives the wide SVG and the narrow one, and shows the narrow one when
+     its box is narrower than the wide SVG.
      A spec with trust marks shows them unless `<body>` has the class `hide-trust`. Put
      `<input type="checkbox" data-layer="trust">` in the page to toggle it.
      Each SVG comes in a scroll box that keeps it readable on a phone. The page defines the
