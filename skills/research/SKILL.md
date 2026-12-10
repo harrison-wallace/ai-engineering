@@ -23,7 +23,7 @@ skill covers what the rest of the world says. For an ADR after a `decision`, use
 |---|---|---|---|---|
 | `lite` | lite | The main agent, inline | Main agent | Main agent spot-checks |
 | none, or anything else | default | 2–3 Sonnet researchers, one per angle | Main agent | Main agent reads the key sources |
-| `deep` | deep | The default researchers, plus one Grok X researcher when Grok is available and `CLAUDE_GROK_TIER` is not `0` | One synthesizer on the judge tier (Opus `high`, or Fable `medium` when `CLAUDE_FABLE_TIER=1`), in a fresh context | One Sonnet claim checker, then the main agent |
+| `deep` | deep | The default researchers, plus one Grok X researcher when Grok is available and `CLAUDE_GROK_TIER=1` | One synthesizer on the judge tier (Opus `high`, or Fable `medium` when `CLAUDE_FABLE_TIER=1`), in a fresh context | One Sonnet claim checker, then the main agent |
 
 **Input**, from the next word:
 

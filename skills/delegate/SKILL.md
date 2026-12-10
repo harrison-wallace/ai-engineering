@@ -1,9 +1,9 @@
 ---
 name: delegate
-description: Plan and implement discussed changes through a chosen implementer route (self, balanced, accuracy, a/b, speed, cheap, grok, mixed, multi) with cost/time ratings, then review, score, fix, and summarise. Triggers on "/delegate", "/delegate <route>", "have sonnet implement this", "have grok implement this", or "delegate this".
-argument-hint: "[self|balanced|accuracy|a/b [grok-sonnet|sonnet-opus|sonnet-sonnet]|speed|cheap|grok|mixed|multi] [grok effort]"
+description: Plan and implement discussed changes through a chosen implementer route (self, balanced, accuracy, a/b, speed, cheap, local, grok, mixed, multi) with cost/time ratings, then review, score, fix, and summarise. Triggers on "/delegate", "/delegate <route>", "have sonnet implement this", "have grok implement this", "have local implement this", or "delegate this".
+argument-hint: "[self|balanced|accuracy|a/b [grok-sonnet|local-sonnet|sonnet-opus|sonnet-sonnet]|speed|cheap|local|grok|mixed|multi] [grok effort]"
 disable-model-invocation: true
-allowed-tools: Bash(bash *scripts/grok-tier.sh)
+allowed-tools: Bash(bash *scripts/grok-tier.sh), Bash(bash *scripts/local-tier.sh*)
 ---
 
 # delegate
@@ -49,17 +49,20 @@ rule. Then stop and wait for the user to pick a number or a name.
 | 4 | a/b | Two implementers in separate worktrees | $$$ | ### | The best approach is unclear |
 | 5 | speed | Parallel Sonnet `low`, one per unit | $$ | # | Many independent, mechanical units |
 | 6 | cheap | Haiku with a tight brief | $ | ## | Well-specified, mechanical work |
-| 7 | grok | Grok, latest model, headless | $ | ## | You want Grok, or a non-Claude implementer |
-| 8 | mixed | Grok and Claude split the units, in parallel | $$ | # | A split task, using both families |
-| 9 | multi | A Claude agent per unit, by type: Haiku, Sonnet, or Opus | $$ | # | Units of very different difficulty |
+| 7 | local | Local model via OpenCode (`AGENT_LOCAL_MODEL`) | $ | ## | Well-specified, mechanical, or private single-unit work |
+| 8 | grok | Grok, latest model, headless | $ | ## | You want Grok, or a non-Claude implementer |
+| 9 | mixed | Grok or Local and Claude split the units, in parallel | $$ | # | A split task, using both families |
+| 10 | multi | A Claude agent per unit, by type: Haiku, Sonnet, or Opus | $$ | # | Units of very different difficulty |
 ```
 
-- **Cost** ($ to $$$) is the token cost to this account. Grok runs on its own account, so its cost
-  here is only the plan and the review.
+- **Cost** ($ to $$$) is the token cost to this account. Grok runs on its own account and `local`
+  runs on your own hardware, so their cost here is only the plan and the review.
 - **Time** (# to ###) is wall-clock time to a reviewed result.
 - !`bash "${CLAUDE_SKILL_DIR}/../../scripts/grok-tier.sh"` When it is off, leave the Grok routes out of the menu and never recommend one. A Grok route the user names still runs.
-- Leave out a route that cannot run: Grok routes when `grok` is missing or not signed in, and
-  split routes when the work does not split. Say why in one line under the table.
+- !`bash "${CLAUDE_SKILL_DIR}/../../scripts/local-tier.sh"` When it is off, leave `local` and `local-sonnet` out of the menu and never recommend them. A `local` route the user names still runs if preflight passes.
+- Leave out a route that cannot run: Grok routes when `grok` is missing or not signed in, local
+  routes when `opencode` is missing, `AGENT_LOCAL_MODEL` is unset, or preflight fails, and split
+  routes when the work does not split. Say why in one line under the table.
 - **Be honest about small tasks.** Writing the plan and reviewing the diff costs main-agent tokens
   too. When those cost about as much as doing the work, recommend `self` and say so. Never route
   away a task only to use a route.
@@ -67,8 +70,9 @@ rule. Then stop and wait for the user to pick a number or a name.
 ## 3. Run the route
 
 Build each implementer's brief from [`references/brief.md`](references/brief.md). For any Grok
-implementer, follow [`references/grok.md`](references/grok.md) exactly. It covers the model, the
-effort, the invocation, and what to do when a run does nothing.
+implementer, follow [`references/grok.md`](references/grok.md) exactly. For any local OpenCode
+implementer, follow [`references/local.md`](references/local.md) exactly. Both cover preflight,
+the model, the invocation, and what to do when a run does nothing.
 
 Claude implementers use the Agent tool: `subagent_type: general-purpose`, the `model` and `effort`
 in the table below, and `run_in_background: false`. Launch parallel implementers in **one
@@ -81,8 +85,9 @@ message**. Do not run `/effort` or `/model`.
 | **accuracy** | One Opus agent, `effort: high`. |
 | **speed** | One Sonnet agent per unit, `effort: low`, all in parallel. Each unit runs its own acceptance check. Re-run only the failed units at `effort: medium`. |
 | **cheap** | One Haiku agent. Make the brief tight: exact edits, exact paths, and exact checks. |
+| **local** | One headless OpenCode run, per `references/local.md`, on `AGENT_LOCAL_MODEL`. Run at most one local worker at a time. |
 | **grok** | One headless Grok run, per `references/grok.md`. The effort argument goes to Grok (default `medium`). |
-| **mixed** | Grok takes the units that are well specified, and one Sonnet agent (`medium`) takes the rest. Take a unit yourself instead when it leans on this chat's context. Run Grok and the Claude side in parallel. Each touches only its own files. |
+| **mixed** | Grok or Local takes the units that are well specified (at most one local worker at a time), and one Sonnet agent (`medium`) takes the rest. Take a unit yourself instead when it leans on this chat's context. Run both sides in parallel. Each touches only its own files. |
 | **multi** | Route each unit to the Claude agent that fits it: Haiku for mechanical edits, Sonnet `medium` for normal logic, and Opus `high` for the hardest unit. All in parallel. |
 | **a/b** | See below. |
 
@@ -92,12 +97,13 @@ Two implementers build the same plan in two separate worktrees. Then you compare
 
 | Pair | Side A | Side B |
 |---|---|---|
-| `grok-sonnet` (default) | Grok, latest model | Sonnet `medium` |
-| `sonnet-opus` | Sonnet `medium` | Opus `high` |
+| `grok-sonnet` (default when Grok tier is on) | Grok, latest model | Sonnet `medium` |
+| `local-sonnet` | Local model (`AGENT_LOCAL_MODEL`), via OpenCode | Sonnet `medium` |
+| `sonnet-opus` (default when Grok tier is off) | Sonnet `medium` | Opus `high` |
 | `sonnet-sonnet` | Sonnet `medium`, premise **extend** | Sonnet `medium`, premise **reshape** (or the user's two briefs) |
 
 When the Grok tier is off and the user names no pair, the default is `sonnet-opus`. Run
-`grok-sonnet` only when the user names it.
+`grok-sonnet` or `local-sonnet` whenever the user names it.
 
 1. **Make two worktrees** from the current state, so that both sides start from what the user sees:
 
@@ -137,8 +143,9 @@ itself.
 When this session runs under **Antigravity (Gemini)**, replace Claude subagent calls with
 `invoke_subagent` (`TypeName: "self"`): `cheap` → `Model: "flash_lite"`, `balanced` / `speed` →
 `Model: "flash"`, `accuracy` → `Model: "pro"` (or `"inherit"`). For `a/b`, you can pair Gemini
-subagents (using `Workspace: "share"` or temp worktrees), pair with `grok`, or call headless
-`claude -p` above when the user wants a cross-family comparison.
+subagents (using `Workspace: "share"` or temp worktrees), pair with `grok` or `local`, or call
+headless `claude -p` above when the user wants a cross-family comparison. The `local` route runs
+the same headless `opencode run` command under any host.
 
 ## 4. Review (main agent)
 

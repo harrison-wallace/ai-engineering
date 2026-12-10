@@ -20,7 +20,7 @@ are in [`references/pitch.md`](references/pitch.md). A pitch the user keeps is o
 | First argument | Does |
 |---|---|
 | `lite` | Pitch from this session. No Grok, no transcripts |
-| none | Pitch from this session, and check the hooks on X with Grok when Grok is installed and `CLAUDE_GROK_TIER` is not `0` |
+| none | Pitch from this session, and check the hooks on X with Grok when Grok is installed and `CLAUDE_GROK_TIER=1` |
 | `deep` | The default, plus this project's sessions from the last 7 days |
 | `list` | `<script> list`: every kept pitch, with its state. Stop |
 | `used <topic>`, `drop <topic>` | `<script> mark <topic> used` or `dropped`. Show what it prints. Stop |

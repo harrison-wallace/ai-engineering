@@ -90,6 +90,10 @@ Every Agent call in a skill, and every `agents/<name>.md` definition, follows th
 - For skills that run `grok` without the user naming Grok, use
   `` !`bash "${CLAUDE_SKILL_DIR}/../../scripts/grok-tier.sh"` `` and add
   `Bash(bash *scripts/grok-tier.sh)` to `allowed-tools`.
+- For skills that offer a local OpenCode model (`AGENT_LOCAL_TIER=1`), use
+  `` !`bash "${CLAUDE_SKILL_DIR}/../../scripts/local-tier.sh"` `` and add
+  `Bash(bash *scripts/local-tier.sh*)` to `allowed-tools`. Never hardcode LAN IPs, hosts, or
+  personal model names in the repo.
 - Do not set `model` in a skill's frontmatter (it invalidates the prompt cache), and do not rely on
   `CLAUDE_CODE_SUBAGENT_MODEL` (per-call `model` wins and it does not affect Explore).
 - Add a fan-out stage, or move a role to a cheaper model, only when a test on saved inputs shows

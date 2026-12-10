@@ -64,7 +64,7 @@ runs one or both and teaches the result. `research` covers what outside sources 
 
 | Skill | What it does |
 |---|---|
-| [delegate](skills/delegate/SKILL.md) | Implement the work just discussed through the right implementer (self, Sonnet, Opus, Haiku, Grok, or a mix), picked from a menu with relative cost and time. It then reviews and scores the result. |
+| [delegate](skills/delegate/SKILL.md) | Implement the work just discussed through the right implementer (self, Sonnet, Opus, Haiku, Local, Grok, or a mix), picked from a menu with relative cost and time. It then reviews and scores the result. |
 | [diagnose](skills/diagnose/SKILL.md) | Find and prove the cause of one reported failure: a loop that goes red first, ranked guesses you approve, one probe at a time, then a fix after your yes. From Matt Pocock's `diagnosing-bugs`. |
 | [guide-setup](skills/guide-setup/SKILL.md) | Write a bash script that walks you through steps only you can do (dashboards, keys, CI and Jenkins credentials, SSM), for you to run in your own terminal. From Matt Pocock's `wizard`. |
 | [fix-prose](skills/fix-prose/SKILL.md) | Cut AI writing tells from the repo's prose and fix them in place, or report them with `scan`. From pstack `unslop`. |
@@ -187,21 +187,43 @@ Add this to the `env` block of the profile's `settings.json`:
 
 ### Grok tier
 
-Some skills run the headless `grok` CLI on their own when it is installed: the X researcher on
+Some skills can run the headless `grok` CLI on their own when it is installed: the X researcher on
 `research deep`, the X hook check on `showcase` (default and `deep`), and the Grok routes that
-`delegate` offers. To save Grok usage, turn it off in the profile's `settings.json`:
+`delegate` offers. Grok is **opt-in** (off by default) to save Grok usage. Turn it on in your shell
+environment or a profile's `settings.json`:
 
 ```json
-"env": { "CLAUDE_GROK_TIER": "0" }
+"env": { "CLAUDE_GROK_TIER": "1" }
 ```
 
-- Grok is on when the variable is unset, so a profile without the line runs as before.
-- When it is off, each skill takes its no-Grok path: `research deep` runs without the X angle,
-  but keeps the judge-tier synthesizer and the claim checker. `showcase` skips the X check.
-  `delegate` leaves the Grok routes out of its menu, and `a/b` defaults to `sonnet-opus`. Every
-  run reports Grok as `off`.
+- When unset or set to anything other than `1`, each skill takes its no-Grok path: `research deep`
+  runs without the X angle, but keeps the judge-tier synthesizer and the claim checker. `showcase`
+  skips the X check. `delegate` leaves the Grok routes out of its menu, and `a/b` defaults to
+  `sonnet-opus`. Every run reports Grok as `off`.
 - A Grok route that you name, such as `/delegate grok`, still runs.
 - Each skill runs `scripts/grok-tier.sh` when it loads, the same way as `fable-tier.sh`.
+
+### Local tier
+
+`delegate` can route single-unit work (or an `a/b local-sonnet` comparison) to a local or LAN model
+through headless `opencode run`. Like Fable and Grok, the local tier is **opt-in** (off by default)
+and uses harness-neutral env vars so you can export them once in `~/.bashrc` / `~/.zshrc` for every
+harness (or override them in a profile's `settings.json`):
+
+```bash
+export AGENT_LOCAL_TIER=1
+export AGENT_LOCAL_MODEL="<provider>/<model>"
+```
+
+- Configure the provider endpoint (for example Ollama or LM Studio) and a locked-down
+  `local-worker` agent in your machine-local `~/.config/opencode/opencode.json` — see
+  [skills/delegate/references/local.md](skills/delegate/references/local.md) for the agent snippet
+  and preflight check. No hostnames, IPs, or model tags are hardcoded in this repo.
+- Optional: set `AGENT_LOCAL_AGENT` to override the default `local-worker` agent name.
+- When unset or not `1`, `delegate` omits `local` and `local-sonnet` from its menu and reports
+  Local as `off`. An explicitly named `/delegate local` still runs if preflight passes.
+- Each skill runs `scripts/local-tier.sh` at load time, and `scripts/local-tier.sh --preflight`
+  before a run to check OpenCode, the model, the locked-down agent, and endpoint reachability.
 
 ## Adding a skill
 

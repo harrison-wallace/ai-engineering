@@ -44,7 +44,8 @@ Translate Claude Code `Agent(...)` calls to `invoke_subagent`:
 ## Load-time shell snippets and paths
 Antigravity does not preprocess `` !`...` `` snippets or set `$CLAUDE_SKILL_DIR` when reading a `SKILL.md`:
 - `fable-tier.sh`: skip running it and use the judge-tier mapping (`Model: "pro"` or `"inherit"`).
-- `grok-tier.sh`: resolve `${CLAUDE_SKILL_DIR}/../../scripts/grok-tier.sh` relative to the skill's actual path and run it if needed, or check `CLAUDE_GROK_TIER` and `command -v grok`.
+- `grok-tier.sh`: resolve `${CLAUDE_SKILL_DIR}/../../scripts/grok-tier.sh` relative to the skill's actual path and run it if needed, or check `CLAUDE_GROK_TIER=1` and `command -v grok`.
+- `local-tier.sh`: resolve `${CLAUDE_SKILL_DIR}/../../scripts/local-tier.sh` relative to the skill's actual path and run it (and `--preflight` before a local route), or check `AGENT_LOCAL_TIER=1` and `AGENT_LOCAL_MODEL`.
 - `<skill-dir>`: use the directory containing the `SKILL.md` you read.
 - `<scratchpad>`: use this conversation's scratch directory (`<appDataDir>/brain/<conversation-id>/scratch/`).
 
@@ -59,5 +60,5 @@ Most skills run as-is once steps 1 and 2 are in place. Four skills have host-awa
 
 - **`reflect`**: `skills/reflect/digest.sh` auto-detects both Claude Code (`~/.claude/projects/*/<id>.jsonl`) and Antigravity (`<appDataDir>/brain/<id>/.system_generated/logs/transcript.jsonl`) JSONL transcripts.
 - **`list-skills`**: `skills/list-skills/scripts/list.py --host antigravity` scans repo `.agents/skills` / `.agents/skills.json`, `~/.gemini/config/skills` / `skills.json`, and `~/.agents/skills`.
-- **`delegate`**: includes an Antigravity host note mapping routes to `invoke_subagent` tiers (`flash_lite`, `flash`, `pro`), `grok`, or headless `claude -p`.
+- **`delegate`**: includes an Antigravity host note mapping routes to `invoke_subagent` tiers (`flash_lite`, `flash`, `pro`), `grok`, `local` (via headless `opencode run`), or headless `claude -p`.
 - **`bump-version`**: checks `.agents/skills/*/SKILL.md` alongside `.claude/skills/*/SKILL.md` for repo-local release skills, and reads `GEMINI.md` alongside `CLAUDE.md` and `AGENTS.md`.

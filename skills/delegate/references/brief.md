@@ -23,7 +23,8 @@ corrupts it.
 Include all of these in every brief:
 
 - **You are the implementer.** Do the work yourself. Do not load `delegate` or any other
-  delegation skill, do not spawn a subagent, and do not shell out to `grok` or `claude`.
+  delegation skill, do not spawn a subagent, and do not shell out to `grok`, `claude`, or
+  `opencode`.
 - **Implement exactly the plan.** No scope additions. If the plan is wrong or impossible, stop and
   say why instead of improvising.
 - **No git writes.** Do not run `git commit`, `push`, `add`, `tag`, `reset`, `checkout`, or
