@@ -1,7 +1,8 @@
 ---
 name: guide-setup
-description: Write an interactive bash script that walks you through steps only a human can do (dashboards, API keys, CI and Jenkins credentials, SSM parameters, a one-off migration or cutover), then hand it over for you to run in your own terminal. It scopes the stages from the repo (.env files, compose, GitHub Actions secrets, Jenkinsfile credential IDs, SSM names) and confirms them first, never invents UI steps, and checks the script statically. The values you type go to .env, gh secret, gh variable, or SSM, and never into the chat. Offer it in one line when a task hits three or more manual steps, and build it only after a yes. Never runs the script, never commits. Triggers on "/guide-setup", "/guide-setup keep", "walk me through setting this up", or "write me a setup script for the keys".
+description: Write a statically checked interactive bash script for manual setup steps (dashboards, API keys, CI credentials, SSM, cutovers) scoped from repo files so typed secrets never enter chat. Never runs the script or commits. Triggers on "/guide-setup", "walk me through setting this up", or "write me a setup script for the keys".
 argument-hint: "[keep] <what to set up>"
+disable-model-invocation: true
 ---
 
 # guide-setup

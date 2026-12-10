@@ -1,6 +1,6 @@
 ---
 name: reflect
-description: Mine the current session (or the last n sessions in this project) for durable lessons and route each to the narrowest home — an ai-engineering skill, the repo's AGENTS.md/CLAUDE.md, the AGENTS template, or Claude Code memory — after a cheap jq digest and two Sonnet reviewers. Proposes a numbered table and applies only what the user approves; hooks, settings, and scripts stay suggestions. Triggers on "/reflect", "/reflect last 5", "reflect", or "capture what we learned so the next run doesn't repeat it". Optional leading level.
+description: Mine the current or last n sessions for durable lessons to encode or stale rules to prune, routing each to the narrowest home (skill, AGENTS.md, template, memory, or deterministic check). Proposes a numbered table and applies only what you approve. Triggers on "/reflect", "/reflect last 5", or "capture what we learned".
 argument-hint: "[lite|deep] [last <n>]"
 disable-model-invocation: true
 allowed-tools: Bash(bash *scripts/fable-tier.sh)
@@ -8,9 +8,10 @@ allowed-tools: Bash(bash *scripts/fable-tier.sh)
 
 # reflect
 
-Turn what a session taught into edits that change what a future agent does. **Digest → review →
-filter → propose → apply only what the user approves.** One-offs are not lessons. "Nothing
-durable" is a normal result.
+Turn what a session taught into edits that change what a future agent does — including **pruning**
+stale rules or demoting prose rules into deterministic checks. **Digest → review → filter →
+propose → apply only what the user approves.** One-offs are not lessons. "Nothing durable" is a
+normal result.
 
 Inspired by the pstack `reflect` skill: the same filtering, rebuilt for Claude Code, run on
 cheaper models, and routed to more homes than skills alone.
@@ -76,11 +77,12 @@ will load at the right moment**:
 | **repo instructions** | A fact or rule specific to this repo | The cwd repo's `AGENTS.md`, or `CLAUDE.md` / `GEMINI.md` when there is no `AGENTS.md` |
 | **AGENTS template** | A standard that should hold in every repo | `~/git/ai-engineering/docs/AGENTS-TEMPLATE.md`, standardized sections only |
 | **memory** | A durable fact about the user, their way of working, or the project, not recorded in any file | This project's memory folder, per the memory rules in the system prompt. Memory is per project: say so when a preference is wider than this repo, and route it to the AGENTS template instead if it should apply everywhere |
-| **suggestion** | Anything a mechanism would enforce better than prose: a hook, a `settings.json` entry, a script, a lint rule, a frontmatter flag. Also a lesson about a skill this user does not own | Nothing is written. Shown to the user only |
+| **prune / unhobble** | A rule, skill step, or memory that caused over-caution, redundant double-checking, or wasted turns on a frontier model, or is now enforced by code/hooks | The file holding the stale line (propose deletion or shortening) |
+| **suggestion** | Anything a mechanism would enforce better than prose: a hook, a `settings.json` / `opencode.json` entry, a script, a lint rule, a frontmatter flag. Also a lesson about a skill this user does not own | Nothing is written. Shown to the user only |
 
 Skills the user does not own are never edited. That covers anything that does not resolve into
 `~/git/ai-engineering`: pstack, `plugins/cache`, `anthropic-skills:*`, and other plugins. A
-lesson about one becomes a **suggestion**, usually "fork it here under a verb name from `CLAUDE.md`".
+lesson about one becomes a **suggestion**, usually "fork it here under a verb name from `AGENTS.md`".
 
 ## 4. Review
 

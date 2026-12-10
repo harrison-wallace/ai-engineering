@@ -1,6 +1,6 @@
 ---
 name: list-skills
-description: List every skill this profile and project can run (repo skills, your ai-engineering skills, plugin skills and commands, and built-in skills), each with a one-line summary and a sub-bullet on when to use it and which neighbour not to confuse it with. `for <task>` recommends the right skill for a job instead. Filters by `mine`, `repo`, `plugins`, `built-in`, or a keyword. Flags broken, unmanaged, not-installed, and disabled skills. Report-only. Triggers on "/list-skills", "/list-skills for <task>", "what skills do I have", "list my skills", "which skill should I use for X", or "is there a skill for X".
+description: List every skill available to this profile and repo with when to use each (filter by `mine`, `repo`, `plugins`, `built-in`, or keyword), flag broken/unmanaged entries, or recommend the best skill with `for <task>`. Report-only. Triggers on "/list-skills", "what skills do I have", or "which skill should I use for X".
 argument-hint: "[all | mine | repo | plugins | built-in | <keyword> | for <task>]"
 ---
 

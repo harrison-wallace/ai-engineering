@@ -1,6 +1,6 @@
 ---
 name: fix-prose
-description: Cut AI writing tells from the repo's prose (AI vocabulary, filler, hedging, em dashes, abstract metaphors, inline-header lists, title-case headings, and chatbot phrases) and fix them in place by default. Targets the diff (default), docs, the README, the CHANGELOG's Unreleased section, the whole repo, or named paths. `scan` reports instead of fixing. Each hit cites a short rule name from references/rules.md. Triggers on "/fix-prose", "/fix-prose scan", "/fix-prose repo", "unslop this", or "remove the AI tells from the docs".
+description: Cut AI writing tells (filler, hedging, em dashes, buzzwords, chatbot phrases) from the diff (default), docs, README, CHANGELOG, or repo, fixing in place or reporting with `scan`. Triggers on "/fix-prose", "/fix-prose scan", "unslop this", or "remove the AI tells from the docs".
 argument-hint: "[scan] [diff | docs | readme | changelog | repo | <paths>]"
 disable-model-invocation: true
 ---

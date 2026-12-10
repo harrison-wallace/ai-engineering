@@ -1,7 +1,8 @@
 ---
 name: serve-page
-description: Serve a self-contained HTML page on your LAN, so it opens on a phone or another machine with no login, on the first free port from 38081 to 38089, and stop it when you are done. Other skills (check-architecture, design, improve, trace-impact, aws-cost, teach, review-deep, check-ui-tells, research, phase, prototype, draw-infra) read it in place to build and serve their pages, and its page rules keep every page free of CDN scripts. Run it directly to serve any HTML file. Triggers on "/serve-page <file>", "/serve-page stop", "serve this page on the LAN", or "open this on my phone".
+description: Serve a self-contained HTML page on your LAN (first free port 38081–38089, zero CDN scripts) so it opens on a phone or other machine, and stop it when done. Also provides shared page rules for other skills. Triggers on "/serve-page <file>", "/serve-page stop", "serve this page on the LAN", or "open this on my phone".
 argument-hint: "[<file.html> | stop]"
+disable-model-invocation: true
 ---
 
 # serve-page

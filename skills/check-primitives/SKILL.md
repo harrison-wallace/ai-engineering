@@ -1,6 +1,6 @@
 ---
 name: check-primitives
-description: Check code for missing primitives, where the domain lives in conditionals instead of in a data structure. It finds flags that must agree, phase checks spread across files, a branch added for each new kind, the same switch in two files, optional fields that depend on each other, loose shapes repeated, step-named modules, two writers of one state, and in React, `useState` clusters, stored derived state, state with two owners, and boolean props that exclude each other. Each finding names the invalid state or the repeated rule, and the primitive that removes it (a union, a state machine, a reducer, a registry, a typed model). `diff` (default) checks only what the current changes add or grow, and paths check those files in full. Report-only. Then it offers `/design` for a shape change. Triggers on "/check-primitives", "/check-primitives <paths>", "is this missing a state machine", "should this be a union", or "check the data shape of this diff".
+description: Check the diff (default) or named paths for domain logic trapped in flags, switches, or `useState` clusters instead of a data structure, naming the missing primitive (union, state machine, reducer, registry, typed model). Report-only; offers `/design`. Triggers on "/check-primitives", "is this missing a state machine", "should this be a union", or "check the data shape of this diff".
 argument-hint: "[diff | staged | <paths>]"
 ---
 

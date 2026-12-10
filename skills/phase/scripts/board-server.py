@@ -147,10 +147,11 @@ def render_one(repo, name, live):
         return "error", msg
 
 
-def write_index():
+def write_index(current=None):
     os.makedirs(CACHE, exist_ok=True)
+    current = names() if current is None else current
     rows = "".join(f'<li><a href="/{n}/">{html.escape(n)}</a> <small>{html.escape(r)}</small></li>'
-                   for r, n in names().items())
+                   for r, n in current.items())
     rb.copy_fonts(CACHE)
     style = rb.read(rb.BASE_CSS) + rb.read(rb.THEME_CSS) + "li{margin:.75rem 0}small{color:var(--muted);display:block}"
     with open(os.path.join(CACHE, "index.html"), "w") as fh:
@@ -160,6 +161,16 @@ def write_index():
                  "</ul></main></body></html>")
     with open(os.path.join(CACHE, ".phase-board"), "w") as fh:
         fh.write("phase-board\n")
+
+
+def index_signature(current):
+    mtimes = []
+    for p in (rb.BASE_CSS, rb.THEME_CSS):
+        try:
+            mtimes.append(os.path.getmtime(p))
+        except OSError:
+            mtimes.append(0.0)
+    return (tuple(current.items()), tuple(mtimes), os.path.exists(os.path.join(CACHE, "index.html")))
 
 
 def lan_ip():
@@ -189,11 +200,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return None
 
 
-def watch(interval):
+def watch(interval, initial_index_sig=None):
     seen = {}
+    last_index_sig = initial_index_sig
     while True:
-        write_index()
-        for repo, name in names().items():
+        current = names()
+        idx_sig = index_signature(current)
+        if idx_sig != last_index_sig:
+            write_index(current)
+            last_index_sig = index_signature(current)
+        for repo, name in current.items():
             sig = signature(repo)
             if seen.get(repo) != sig:
                 state, info = render_one(repo, name, live=True)
@@ -219,7 +235,9 @@ def serve(args):
             interval = float(args[i + 1])
             i += 1
         i += 1
-    write_index()
+    initial = names()
+    write_index(initial)
+    initial_index_sig = index_signature(initial)
     httpd = None
     for port in range(lo, hi + 1):
         try:
@@ -238,7 +256,7 @@ def serve(args):
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt))
     print(f"Phase boards at {url}  (Ctrl-C to stop)", flush=True)
     print("Any device on your LAN can open them while this runs.", flush=True)
-    threading.Thread(target=watch, args=(interval,), daemon=True).start()
+    threading.Thread(target=watch, args=(interval, initial_index_sig), daemon=True).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

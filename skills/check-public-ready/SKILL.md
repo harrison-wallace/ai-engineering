@@ -1,6 +1,6 @@
 ---
 name: check-public-ready
-description: Check for material that is unsafe on a public repository (secrets, PII, private keys, credentials, internal URLs, accidental dumps, and for the whole repo, a bad .gitignore). `diff` (default) checks the current changes before a push. `repo` audits the whole tree before you open-source it, and `repo history` also scans git history. Report-only severity table. Triggers on "/check-public-ready", "/check-public-ready repo", "is this diff public-ready", "safe for public repo", "is this repo public-ready", "safe to open-source", or "audit for public release".
+description: Check a diff (default), whole repo (`repo`), or git history (`repo history`) for secrets, PII, keys, internal URLs, dumps, or weak `.gitignore` rules before publishing. Report-only severity table. Triggers on "/check-public-ready", "is this diff public-ready", "safe for public repo", or "safe to open-source".
 argument-hint: "[diff | repo [history]] [<paths>]"
 ---
 

@@ -1,7 +1,8 @@
 ---
 name: delegate
-description: Implement the changes just discussed by routing the work to the right implementer. The main agent plans, assesses the task, recommends a route, and shows a menu with relative cost and time for each one (self, balanced, accuracy, a/b, speed, cheap, grok, mixed, multi). You pick, and then the main agent reviews, scores, fixes, and summarises. Grok routes use the latest Grok model through the headless CLI. Triggers on "/delegate", "/delegate <route>", "have sonnet implement this", "have grok implement this", "delegate this", or "implement this cheaply". Replaces imp-sonnet and imp-grok-4-7.
+description: Plan and implement discussed changes through a chosen implementer route (self, balanced, accuracy, a/b, speed, cheap, grok, mixed, multi) with cost/time ratings, then review, score, fix, and summarise. Triggers on "/delegate", "/delegate <route>", "have sonnet implement this", "have grok implement this", or "delegate this".
 argument-hint: "[self|balanced|accuracy|a/b [grok-sonnet|sonnet-opus|sonnet-sonnet]|speed|cheap|grok|mixed|multi] [grok effort]"
+disable-model-invocation: true
 allowed-tools: Bash(bash *scripts/grok-tier.sh)
 ---
 
@@ -15,7 +16,10 @@ Run the phases in order. Never skip the review, even when an implementer reports
 From the conversation so far, write a concrete plan:
 
 - The goal in one or two sentences.
-- Every file to create or change, with absolute paths and what changes in each.
+- Every file to create or change, with absolute paths and what changes in each. When a change
+  alters a shared contract (a metric's scale, a view or schema filter, or an API shape), grep the
+  repo for downstream consumers, threshold constants, and test fixtures first so every affected
+  file lands in the plan and the right unit.
 - Conventions the code must follow, with one existing file cited as an example.
 - Acceptance criteria: the commands to run, the behavior to expect, and the tests that must pass.
 - **Units**: split the work into units that touch separate files, when it splits cleanly. A split

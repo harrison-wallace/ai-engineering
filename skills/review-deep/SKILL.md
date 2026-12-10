@@ -1,6 +1,6 @@
 ---
 name: review-deep
-description: Deep technical review of a change, for when you want to understand it, not only clear it to commit. It explains what the change does (explain-how), checks the history it undoes (explain-why), sweeps what it breaks outside the diff (the trace-impact method), runs the repo's tests and validators read-only, and has Sonnet lens reviewers (correctness, security and data, ripple) look with fresh eyes. The main agent verifies every lead. Report-only, on review's High, Medium, Low scale. Triggers on "/review-deep", "/review-deep staged", "/review-deep branch", "review this properly", or "deep review of this change". Optional leading level. Use review for a quick pre-commit check.
+description: Deep technical review of a diff or branch: explains behavior (`explain-how`), checks undone history (`explain-why`), traces blast radius, runs read-only repo checks, and runs fresh-context lens reviewers. Report-only on `review`'s severity scale. Triggers on "/review-deep", "review this properly", or "deep review of this change".
 argument-hint: "[lite] [staged | branch [<base>] | <paths>]"
 disable-model-invocation: true
 ---

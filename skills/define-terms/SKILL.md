@@ -1,6 +1,6 @@
 ---
 name: define-terms
-description: Build and sharpen a project's domain language in GLOSSARY.md, and record short decision and rejection ADRs. `init` drafts a first glossary from the code, docs, and infra names, `<topic>` challenges fuzzy or clashing terms in one area with edge-case examples and checks them against the code, `check` reports drift between the glossary and the code (avoid-words still used, missing terms, dead terms), and `adr <decision>` writes a short ADR only when the decision is hard to reverse, surprising, and a real trade-off. At most 2 rounds of numbered questions with recommended answers. It writes only the rows you approve, and never commits. Triggers on "/define-terms", "/define-terms init", "/define-terms check", "start a glossary", "what do we call X", "is the glossary up to date", or "record this decision".
+description: Build and sharpen domain language in `GLOSSARY.md` (`init`, `<topic>`, `check` for code drift) and record short decision/rejection ADRs (`adr <decision>`). Writes only rows you approve; never commits. Triggers on "/define-terms", "/define-terms init", "/define-terms check", "start a glossary", or "what do we call X".
 argument-hint: "[init | <topic> | check | adr <decision>]"
 disable-model-invocation: true
 ---

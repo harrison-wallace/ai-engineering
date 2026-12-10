@@ -9,25 +9,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-10
+
 ### Added
-- `draw-infra` trust-boundary layer. A part can be `trust: ["public"]`, `["iam"]` with a `role`,
-  or `["data"]` (with `encrypted: true` or `false`), and an edge can be `trust: ["public"]`. The
-  page gets a Trust boundaries checkbox, off until ticked, that outlines public parts, dashes
-  public paths, badges IAM roles, and outlines data stores. `check` reports a public edge into a
-  data store, a public edge into a compute part with no `iam` tag, and an `iam` tag with no role.
-- `draw-infra update <name>` and `check [<name>]`. A part's `ref` (from the new
-  `infra-inventory.py --refs`) ties it to the file that defines it. `diagram.py diff <spec> <repo>`
-  lists Add, Change, Flag (gone), Restore, and Keep. `check` writes nothing. `update` shows the
-  table, asks, then edits the spec, and a part that no file defines becomes `removed` and is kept.
-- `draw-infra` page icons: `scripts/aws-icons.py` fetches the official AWS icon package to
-  `~/.cache/draw-infra/`, and a part's `icon` now draws in its page box as well as in the draw.io
-  file. Without the cache the page draws plain boxes.
-- `scripts/screenshot.sh`: a headless Chrome or Edge screenshot (through WSL too), so the look
-  step works when the Playwright MCP is not loaded.
-- `diagram.py check` refuses a bare 12-digit AWS account ID. Write `ACCT-…9012`.
+- `hooks/block-git-writes.sh`: executable `PreToolUse` hook for Claude Code and Grok Build that
+  blocks mutating git commands (`add`, `commit`, `push`, `rebase`, `reset`, `cherry-pick`, `merge`,
+  `am`, and mutating `tag`) with exit code `2`, while allowing read-only git commands and explicit
+  `ALLOW_GIT_WRITES=1`.
+- Antigravity (Gemini) support: [docs/ANTIGRAVITY.md](docs/ANTIGRAVITY.md) plus host-aware updates
+  to `reflect` (`digest.sh` auto-detects Antigravity transcripts), `list-skills` (`--host
+  antigravity`), `delegate` (`invoke_subagent` tier mapping), and `bump-version` (`.agents/skills/`
+  and `GEMINI.md` checks).
+- Canonical root `AGENTS.md` (with 1-line `CLAUDE.md` importing `@AGENTS.md`) so repo instructions
+  work uniformly across Claude Code, Antigravity, Grok Build, OpenCode, and GitHub Copilot CLI.
+- `draw-infra` trust-boundary layer: parts can be tagged `trust: ["public"]`, `["iam"]` with a
+  `role`, or `["data"]` (`encrypted: true|false`), and edges `trust: ["public"]`; the page adds a
+  Trust boundaries toggle and `check` flags exposed data stores, untagged compute, and missing IAM
+  roles.
+- `draw-infra update <name>` and `check [<name>]`: part `ref` fields (via `infra-inventory.py
+  --refs`) tie diagram parts to repo files, and `diagram.py diff` reports Add, Change, Flag,
+  Restore, and Keep.
+- `draw-infra` AWS icon support (`scripts/aws-icons.py`, `scripts/aws_icons.py`,
+  `assets/aws-icons.json`), `scripts/screenshot.sh` (headless Chrome/Edge fallback when Playwright
+  MCP is absent), and 12-digit AWS account ID rejection in `diagram.py check`.
+
+### Changed
+- `docs/AGENTS-TEMPLATE.md`: slimmed from 233 to 144 lines for cross-harness compatibility
+  (defaulting to `AGENTS.md` + 1-line `@AGENTS.md` `CLAUDE.md`); dropped generic frontier axioms
+  and rigid 20-word counting rules, removed em dashes in the port-38080 section, and moved
+  Claude-only subagent routing and deterministic hook/permission wiring to
+  `docs/CLAUDE-PROFILES.md`.
+- `scripts/check-readme.sh`: extended (including pre-commit `--staged` mode) to deterministically
+  enforce `SKILL.md` ≤ 500 lines, frontmatter `description` ≤ 1,024 chars, no `model:` in skill
+  frontmatter, `references/` ≤ 1 level deep, and `## Contents` on reference files over 100 lines.
+- Skill startup hygiene across all 40 skills: trimmed oversized descriptions (fixing `research`
+  from 1,044 chars down to 363 chars; cutting model-invocable startup metadata by 62%, from 13,838
+  to 5,235 chars) and added `disable-model-invocation: true` to 8 manual write/action skills
+  (`bump-version`, `delegate`, `draw-infra`, `fix-input-overflow`, `fix-react-doctor`,
+  `guide-setup`, `serve-page`, `update-docs`).
+- `summarise`: relaxed §3 from literal sentence word-counting to softer ASD-STE100 guidance and
+  moved `commit`/`pr`/`jira`/`management`/`plain` templates into `references/formats.md` (347 → 155
+  lines).
+- `phase`: moved rare `init`/`prune` procedures into `references/init-and-prune.md` and replaced
+  repetitive prohibitions with a positive mode-ownership table (226 → 137 lines).
+- `reflect`: added a `prune / unhobble` destination and "Prune before adding" criterion so sessions
+  also surface stale or over-cautious rules for deletion or demotion to hooks.
+- `bump-version` and `check-architecture`: removed `(MANDATORY)`/absolute wording in `bump-version`
+  and separated discovery from top-4 ranking in `check-architecture/references/explorer-prompt.md`.
+- `README.md`: added **Design principles (from research)** section and synced references to
+  `AGENTS.md`, `hooks/block-git-writes.sh`, and expanded `scripts/check-readme.sh` checks.
 
 ### Fixed
-- `infra-inventory.py` did not start on Python 3.11 (a backslash inside an f-string).
+- `skills/phase/scripts/board-server.py`: avoid rewriting `index.html` and re-copying fonts on
+  every watch tick unless the repo list or stylesheet mtimes actually changed.
+- `skills/draw-infra/scripts/infra-inventory.py`: fixed Python 3.11 syntax error (backslash inside
+  f-string).
 
 ## [3.6.1] - 2026-11-22
 

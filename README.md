@@ -12,7 +12,7 @@
                                              ░███████                                                              ░███████
 ```
 
-![Version](https://img.shields.io/badge/version-3.6.1-6366f1?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.7.0-6366f1?style=flat-square)
 ![Skills](https://img.shields.io/badge/skills-40-22c55e?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-assets-d97757?style=flat-square)
 
@@ -148,11 +148,14 @@ Antigravity loads this repo directly through `~/.gemini/config/skills.json` plus
 compatibility rule in `~/.gemini/config/rules/` (no symlinks needed). See
 [docs/ANTIGRAVITY.md](docs/ANTIGRAVITY.md) for the config snippets and host-aware skill notes.
 
-### README check
+### README and skill checks
 
 `scripts/check-readme.sh` fails when the skills badge does not match the number of `skills/`
 folders, when a skill has no table row (or has two), when a row links a missing skill, when a row's
-"What it does" cell is over 300 characters, or when a `SKILL.md` `name` does not match its folder.
+"What it does" cell is over 300 characters, when a `SKILL.md` `name` does not match its folder,
+when a `SKILL.md` body exceeds 500 lines, when a `description` exceeds 1,024 characters, when a
+skill sets `model:` in frontmatter, when a reference file is nested more than one level deep, or
+when a reference file over 100 lines lacks a `## Contents` heading.
 The pre-commit hook runs it with `--staged`. Enable the hook once per clone:
 
 ```bash
@@ -180,7 +183,7 @@ Add this to the `env` block of the profile's `settings.json`:
   `improve`, `reflect`, and `research`, each on its `deep` level.
 - Each skill runs `scripts/fable-tier.sh` when it loads, to get the model and effort. It finds the
   script through its symlink into this repo, so install skills with `scripts/install-skill.sh`,
-  not by copying. The rule for new skills is in [CLAUDE.md](CLAUDE.md) under **Model routing**.
+  not by copying. The rule for new skills is in [AGENTS.md](AGENTS.md) under **Model routing**.
 
 ### Grok tier
 
@@ -202,7 +205,7 @@ Some skills run the headless `grok` CLI on their own when it is installed: the X
 
 ## Adding a skill
 
-Follow the checklist in [CLAUDE.md](CLAUDE.md): name it by a verb from the Naming table, add one
+Follow the checklist in [AGENTS.md](AGENTS.md): name it by a verb from the Naming table, add one
 table row here, run `scripts/check-readme.sh`, link it with `scripts/install-skill.sh`, and credit
 a port in its row and in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -228,11 +231,12 @@ Instructions for the skill go here.
 skills/      Agent Skills: one folder per skill, each with a SKILL.md
 agents/      Subagent definitions: one .md file per agent
 commands/    Custom slash commands: one .md file per command
-hooks/       Hook scripts referenced from settings.json
+hooks/       Executable hook scripts (e.g. block-git-writes.sh) referenced from settings.json
 docs/        Supporting documentation (templates, cheat sheets)
 scripts/     Repo maintenance: install-skill.sh, check-readme.sh, fable-tier.sh, grok-tier.sh
 .githooks/   Git hooks (pre-commit runs check-readme.sh)
-CLAUDE.md    Instructions Claude reads when working in this repo
+AGENTS.md    Canonical instructions for AI agents working in this repo (shared across harnesses)
+CLAUDE.md    One-line `@AGENTS.md` pointer for Claude Code
 THIRD_PARTY_NOTICES.md  Licenses for adapted upstream work (pstack and Matt Pocock's skills, MIT)
 ```
 
@@ -243,18 +247,48 @@ Hooks are wired up through `settings.json` and must stay executable.
 
 `docs/adr/` and the `phase` trees (`docs/plans/`, `docs/phases/`) are local and gitignored.
 
+## Design principles (from research)
+
+The template, hooks, and skills in this repo follow six findings from 2026 agent-harness and
+`AGENTS.md` research (Anthropic *Unhobbling agent harnesses*, Microsoft Research *Freehand*, ETH
+Zurich *Evaluating AGENTS.md*, and Claude Code / Fable 5.2 docs):
+
+- **Keep `AGENTS.md` short and non-discoverable.** Stay under 200 lines and record only what an
+  agent cannot read from the code (exact build/test commands, gotchas, ports, hard boundaries).
+  Generic coding platitudes and repo overviews raise token cost by 20%+ without improving pass
+  rates.
+- **One shared file, one pointer.** Put repo instructions in `AGENTS.md` (read across Claude Code,
+  Antigravity, Grok Build, OpenCode, and GitHub Copilot CLI) with a 1-line `CLAUDE.md` containing
+  `@AGENTS.md`. Keep harness-specific routing in user-level config (`~/.claude/CLAUDE.md`).
+- **Enforce zero-exception rules in code, not prose.** Move strict checks into hooks, permission
+  `deny` rules, linters, and pre-commit scripts (`hooks/block-git-writes.sh`,
+  `scripts/check-readme.sh`). Keep a short prose boundary in `AGENTS.md` only as defense-in-depth
+  for harnesses that do not run hooks.
+- **Unhobble frontier models, keep structure for smaller ones.** Frontier models (Opus 5.5, Fable
+  5.2, Gemini 4) self-verify natively; redundant double-check prompts, ALL-CAPS boosters, rigid
+  word-count rules, and mandatory subagent fan-out add 11%–89% cost for no gain. Smaller or
+  lower-effort models (Haiku, Sonnet `low`, smaller open models) still benefit from explicit briefs
+  and checklists.
+- **Guard the skill startup budget.** Keep skill `description` text concise (~220–400 chars, hard
+  cap 1,024) and set `disable-model-invocation: true` on manual side-effect workflows so they never
+  auto-trigger or overflow startup metadata budgets.
+- **Prune on every model upgrade.** Rules and cautions pile up over time. Run `/doctor prompt-audit`
+  and `/skill-doctor` in Claude Code (and `/reflect`'s prune pass) to delete stale instructions
+  instead of layering new ones on top.
+
 ## Docs
 
 - [docs/phase.md](docs/phase.md): the `phase` commands, a phase from start to finish, and the rules
   of the board.
-- [docs/AGENTS-TEMPLATE.md](docs/AGENTS-TEMPLATE.md): the starting point for a new repo's
-  `AGENTS.md`. Copy it in, fill the `REPO:` blocks, and delete what does not apply. Sections 1, 2,
-  6, 7, and 8 (Core Rules, Language Style, Definition of Done, Local Test-Serving Port, Subagent
-  Model Routing) are the same in every repo, so edit them here. Sections 3 to 5 are per repo.
+- [docs/AGENTS-TEMPLATE.md](docs/AGENTS-TEMPLATE.md): the harness-agnostic starting point for a new
+  repo's `AGENTS.md` (paired with a 1-line `CLAUDE.md` containing `@AGENTS.md`). Copy it in, fill
+  the `REPO:` blocks, and delete what does not apply. Sections 1, 2, 5, and 6 are standardized
+  across repos; sections 3 and 4 hold per-repo commands and boundaries.
 - [docs/opencode-console-models.md](docs/opencode-console-models.md): a dated chart of the models
   on OpenCode Console, with price, context, benchmarks, and best use. Check its **Updated** date,
   because the catalogue and prices move.
-- [docs/CLAUDE-PROFILES.md](docs/CLAUDE-PROFILES.md): how to set up several Claude Code profiles.
+- [docs/CLAUDE-PROFILES.md](docs/CLAUDE-PROFILES.md): how to set up several Claude Code profiles,
+  user-level subagent routing, and deterministic hook/permission guardrails.
 - [docs/ANTIGRAVITY.md](docs/ANTIGRAVITY.md): how to load and run these skills in Google Antigravity (Gemini).
 
 ## Versioning

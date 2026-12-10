@@ -1,6 +1,6 @@
 ---
 name: explain-how
-description: Explain how code or infrastructure works today, at the level a senior engineer needs to start working in it: a subsystem, a runtime flow, a request path, or where something should live. Read-only. Haiku explorers trace complex areas, the main agent explains. Triggers on "/explain-how", "how does X work", "walk me through X", "where should this live", or "which layer owns this". Optional leading level. Use explain-why for the reasons.
+description: Explain how code or infra works today as a senior-engineer mental model (subsystem, runtime flow, request path, or ownership) with `file:line` citations and ASCII diagrams. Read-only; use `explain-why` for reasons. Triggers on "/explain-how", "how does X work", "walk me through X", or "where should this live".
 argument-hint: "[lite|deep] <question>"
 disable-model-invocation: true
 allowed-tools: Bash(bash *scripts/fable-tier.sh)

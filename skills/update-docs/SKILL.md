@@ -1,7 +1,8 @@
 ---
 name: update-docs
-description: Keep the docs true to the code. It finds statements in the README, docs, CONTRIBUTING, AGENTS.md, CLAUDE.md, and .env.example that the code has made wrong (renamed flags, removed scripts, dead paths and links, moved ports, stale counts and versions, undocumented env vars), proves each one, and fixes it in place by default. `diff` (default) checks only what the current changes broke, `repo` audits every doc, and `scan` reports without editing. Docs that other skills own (CHANGELOG, phase docs, ADRs, summaries) are flagged, not rewritten. Undocumented things are flagged, not written. Triggers on "/update-docs", "/update-docs repo", "/update-docs scan", "are the docs up to date", "update the docs", or "fix stale docs".
+description: Find statements in README, docs, CONTRIBUTING, `AGENTS.md`, `CLAUDE.md`, and `.env.example` made wrong by code changes (`diff` default, `repo` full audit), prove each, and fix in place (or report with `scan`). Triggers on "/update-docs", "/update-docs scan", "are the docs up to date", or "fix stale docs".
 argument-hint: "[diff | repo | <paths>] [scan]"
+disable-model-invocation: true
 ---
 
 # update-docs

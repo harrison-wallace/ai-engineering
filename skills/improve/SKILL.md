@@ -1,6 +1,6 @@
 ---
 name: improve
-description: Look at one existing area (a feature, a service, or an infra stack) from first principles and find what to fix, simplify, or deepen, then drive the chosen change through the other skills. It grounds in what the area is for, runs five lenses (simplify, deepen, data shape, ops and cost, docs drift), proves every finding, and routes each one to its next skill (research, trace-impact, design, prototype, delegate, or advise). A question after the area narrows the lenses to it. `auto` also runs `research lite` and `trace-impact` without asking. It never edits code before your yes. Report in the terminal, a LAN page on request, and a save to docs/improve/. Triggers on "/improve <area>", "/improve <area> <question>", "what would you change in X", "how could X be simpler", or "improve this service".
+description: Inspect one feature, service, or infra stack from first principles across five lenses (simplify, deepen, data shape, ops/cost, docs drift), prove every finding, and route chosen changes to the right skill. Never edits before approval. Triggers on "/improve <area>", "what would you change in X", or "how could X be simpler".
 argument-hint: "[lite|deep] <area> [<question>] [auto] [aws]"
 disable-model-invocation: true
 allowed-tools: Bash(bash *scripts/fable-tier.sh)

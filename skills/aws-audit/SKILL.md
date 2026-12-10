@@ -1,6 +1,6 @@
 ---
 name: aws-audit
-description: Read-only audit of one AWS account, one service at a time. `s3` (default, and the only service so far) audits every bucket for security practice (public access, encryption, TLS-only, versioning, logging, ownership) and cost savings (lifecycle gaps, noncurrent-version bloat, incomplete multipart uploads, storage-class fit), as two report-only tables. Triggers on "/aws-audit", "/aws-audit s3", "audit my S3 buckets", "are my buckets public", or "S3 cost savings".
+description: Read-only AWS security and cost audit, one service at a time (`s3` default: public access, encryption, TLS, versioning, lifecycle, storage-class fit). Report-only tables. Triggers on "/aws-audit", "/aws-audit s3", "audit my S3 buckets", "are my buckets public", or "S3 cost savings".
 argument-hint: "[s3]"
 ---
 

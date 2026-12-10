@@ -1,6 +1,6 @@
 ---
 name: fix-comments
-description: Sort every code comment in scope as a tautology, stale, an excuse, or a decision record, and act on each. Tautologies, stale comments (false now, history, or commented-out code), and excuses (TODO, HACK, "for now") are deleted in place. Each excuse also lands in a Hacks to fix list, with the proper fix. A decision that is hard to reverse, surprising, and a real trade-off goes into a short ADR after your approval, and a pointer replaces the comment. A true, local why stays. Targets the diff (default), the whole repo, or named paths. `scan` reports without editing. Directives, license headers, and generated files are never touched. Triggers on "/fix-comments", "/fix-comments scan", "/fix-comments repo", "clean up the comments", "remove useless comments", or "which comments are excuses".
+description: Classify comments in the diff (default), repo, or paths as tautology, stale, excuse (TODO/HACK), or decision: delete noise, list excuses as hacks to fix, and move hard-to-reverse decisions into ADRs on approval. `scan` is read-only. Triggers on "/fix-comments", "clean up the comments", or "remove useless comments".
 argument-hint: "[scan] [diff | repo | <paths>]"
 disable-model-invocation: true
 ---

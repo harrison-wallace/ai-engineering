@@ -1,6 +1,6 @@
 ---
 name: teach
-description: Explain a change, a subsystem, a piece of infra, or where a project stands in its plan, so the user actually understands it, at their pace, in plain spoken English. Runs explain-how and explain-why and weaves the result into one account, small answer first, deeper on request. Diagrams build up one part at a time, in ASCII or on a LAN page. Infra subjects get infra diagrams drawn from the repo's real compose, Jenkins, Caddy, Terraform, and k8s files. A question about the plan ("where are we", the phase, slices, decisions) gets a tabbed page: roadmap, current phase and slices, the infra as built and as planned, and open decisions. Read-only. Triggers on "/teach", "teach me this", "help me really understand X", "explain this change to me", "teach me what Sonnet just built", "teach me where we are", or "show me the plan for this repo". Optional leading level.
+description: Teach a change, subsystem, infra stack, or project plan status in plain spoken English, combining `explain-how` and `explain-why` with progressive ASCII or LAN-page diagrams built from real repo files. Read-only. Triggers on "/teach", "teach me this", "help me really understand X", or "teach me where we are".
 argument-hint: "[lite|deep] <what to teach | where we are | phase>"
 disable-model-invocation: true
 ---

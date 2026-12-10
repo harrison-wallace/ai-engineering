@@ -1,6 +1,6 @@
 ---
 name: check-ui-tells
-description: Scan a web UI (local project code and/or a live URL) for the typical "AI-generated" design tells — purple gradients, gradient text, glassmorphism, Inter-only type, eyebrow labels, pill-badge heroes, three identical feature cards, left-border stripes, nested cards, Lucide/shadcn defaults, scroll fade-ins, hover lifts, buzzword copy, unsourced metrics — and list every tell in one evidence table with a cluster score. Report-only. Triggers on "/check-ui-tells", "does this look AI-generated", "find the AI tells", or "how generic does this site look".
+description: Scan a web UI (local code or live URL) for typical AI-generated design tells (generic gradients, glassmorphism, pill-badge heroes, 3-card grids, buzzword copy, unsourced metrics) and report an evidence table with a cluster score. Report-only. Triggers on "/check-ui-tells", "does this look AI-generated", "find the AI tells", or "how generic does this site look".
 ---
 
 # check-ui-tells

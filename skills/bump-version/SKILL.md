@@ -1,6 +1,7 @@
 ---
 name: bump-version
-description: Cut a release in any repo — detect where the version lives (package.json, Cargo.toml, pyproject.toml, VERSION, tags only, or a mix), bump it everywhere it is mirrored, and write a CHANGELOG entry derived from the diff in the repo's own format. Defers to a repo-local release skill or script. Add `sonnet` to have a Sonnet subagent apply the edits. Triggers on "bump version", "update changelog", "release", "bump patch/minor/major", or "bump the version with sonnet".
+description: Cut a release in any repo: bump every mirrored version file and write a CHANGELOG entry from the diff in the repo's own format. Defers to a repo-local release skill or script. Add `sonnet` to delegate edits. Triggers on "/bump-version", "bump version", "update changelog", "release", or "bump patch/minor/major".
+disable-model-invocation: true
 ---
 
 # bump-version
@@ -25,8 +26,8 @@ the changelog prose, a Sonnet subagent applies the file edits, and you verify. R
 drags many doc edits behind it. On a small release, one subagent round trip costs more than the
 edits it saves, so say so and run the release yourself.
 
-**Never ask the user for a summary.** Derive everything from the diff. Ask only when a step below
-says to.
+Derive the release and changelog directly from the diff rather than asking the user for a summary.
+Ask only when a step below calls for a choice.
 
 ## 1. Orient
 
@@ -93,7 +94,7 @@ Show the candidates and ask which one is current.
 **No version anywhere** (no manifest version, no tags, no changelog). Ask whether to start at
 `0.1.0`, and where the version should live.
 
-## 4. Derive the release from the diff (MANDATORY)
+## 4. Derive the release from the diff
 
 Do this before you write any changelog prose.
 

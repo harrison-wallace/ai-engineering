@@ -1,6 +1,6 @@
 ---
 name: trace-impact
-description: Find what a change could break outside its own diff, for software, infra, or both — across every repo in ~/git — and prove the one fact it is safe because of by running real, read-only code or commands instead of asserting it. Report-only. Use for a change you don't trust, or before making one. Triggers on "/trace-impact", "/trace-impact staged", "blast radius of X", "what could this break", or "impact of renaming X". Optional leading level.
+description: Trace what a change could break outside its diff across software and infra in every repo under `~/git`, proving key safety claims with read-only checks. Report-only. Triggers on "/trace-impact", "blast radius of X", "what could this break", or "impact of renaming X".
 argument-hint: "[deep] [staged | <commit or range> | <paths> | <planned change>]"
 disable-model-invocation: true
 ---

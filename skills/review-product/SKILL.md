@@ -1,6 +1,6 @@
 ---
 name: review-product
-description: Review a product, feature, or launch plan against Dax Raad's three product principles — shareable marketing, a single Aha moment, and primitives-first retention. Retention maps the product's primitives (core building blocks) against the real data model in the repo, and marks features built as one-offs instead of extending a primitive. `feature <idea>` judges one planned feature: does it extend a primitive, expose more of one, need a new one, or add a one-off. Use at kick-off, before major feature decisions, during onboarding design, or pre-launch. Report-only. Triggers on "/review-product", "/review-product feature <idea>", "review this against the Dax principles", or "does this feature extend a primitive".
+description: Review a product, feature, or launch plan against Dax Raad's principles (shareable marketing, one Aha moment, primitives-first retention mapped to the repo's data model). `feature <idea>` judges whether an idea extends a primitive or adds a one-off. Report-only. Triggers on "/review-product", "review this against the Dax principles", or "does this feature extend a primitive".
 argument-hint: "[feature <idea>]"
 ---
 

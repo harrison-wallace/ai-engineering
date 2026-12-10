@@ -1,6 +1,6 @@
 ---
 name: design
-description: Design the shape of a new feature, service, or component before code — software, infrastructure, or both. Ground in the real system, sketch two structurally different designs with cheap Sonnet runners, screen them against red flags, write a proposed ADR in docs/adr, then stop for sign-off and offer /phase shape. Triggers on "/design", "architect this", "design this first", or non-trivial work where jumping to code or IaC would lock in the wrong shape. Optional leading level.
+description: Design a new feature, service, or infra change before coding: ground in the real system, sketch two structurally different options, screen red flags, write a proposed ADR in `docs/adr/`, and stop for sign-off. Triggers on "/design", "architect this", or "design this first". Optional leading level.
 argument-hint: "[lite|deep] <what to design>"
 disable-model-invocation: true
 allowed-tools: Bash(bash *scripts/fable-tier.sh)

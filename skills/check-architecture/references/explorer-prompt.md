@@ -48,8 +48,9 @@ candidate)?
 
 ## Output
 
-At most 700 words, and at most 4 candidates. Facts with paths, not designs. Do not propose an
-interface.
+At most 700 words. Surface every real candidate that passes the deletion test (do not self-censor
+during discovery); if more than 4 pass, keep the strongest 4 and list any remaining ones as
+one-line mentions at the end. Facts with paths, not designs. Do not propose an interface.
 
 ### Candidates
 

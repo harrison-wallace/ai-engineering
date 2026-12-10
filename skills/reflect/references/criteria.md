@@ -13,6 +13,7 @@ The main agent applies every test to every finding: its own and each reviewer's.
 | Not already covered | Read the target first. If clear, well-placed guidance already says it, the failure was in execution, not in the text. If the guidance exists but is buried or weak, accept it as a **rewording or move**, not as an addition. | `covered` |
 | Right destination | The narrowest home that a future agent will actually load at the right moment (see the destinations table in SKILL.md). | Re-route, do not reject |
 | Mechanism first | If a hook, a lint rule, a script, a settings entry, or a frontmatter flag can enforce it, it becomes a **suggestion**, not prose. | Move to Suggestions |
+| Prune before adding | Prefer deleting or tightening a stale, conflicting, or over-cautious rule over adding another rule on top of it. | Propose deletion (`prune / unhobble`) |
 | One-off | It happened once, and nothing suggests it will happen again. | `one-off` |
 
 Confidence: a finding that two or more reviewers raised is stronger. A finding raised once must be

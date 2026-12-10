@@ -1,6 +1,6 @@
 ---
 name: diagnose
-description: Find the cause of one reported failure (a bug, a flake, a regression, a slow path, or a broken infra hop) through gated phases. Build a tight loop that goes red on this bug, shrink the repro, show 3–5 ranked falsifiable guesses before testing any, probe one variable at a time with tagged logs, then fix only after your yes, with a regression test at a correct seam. `lite` gives ranked guesses and the loop it would build, read-only. `deep` adds a Sonnet guesser that never sees the main agent's theory. Keeps a diagnosis log in the scratchpad so the work survives compaction. User-invoked only, through "/diagnose".
+description: Find and prove the root cause of one reported bug, flake, regression, or infra failure via gated phases: red repro loop, 3–5 falsifiable guesses, one-variable probes, then fix + regression test after approval. `lite` is read-only. User-invoked only via "/diagnose".
 argument-hint: "[lite|deep] <symptom>"
 disable-model-invocation: true
 ---

@@ -1,6 +1,6 @@
 ---
 name: aws-cost
-description: AWS cost for one account, read-only. `mtd` (default) breaks down month-to-date spend by service and region from Cost Explorer, with run-rate, month-end forecast, and the change from last month. `optimize` finds savings from Cost Optimization Hub and Compute Optimizer plus direct sweeps for idle or orphaned resources (unattached EBS, unused EIPs, idle NAT gateways and load balancers, gp2 volumes, unretained log groups) and Savings Plans gaps, ranked by estimated monthly saving. Report-only tables. Triggers on "/aws-cost", "/aws-cost optimize", "what am I spending on AWS", "AWS cost breakdown", "month to date AWS bill", "reduce my AWS bill", "AWS cost savings", "cost optimisation", or "what can I turn off".
+description: Read-only AWS spend and savings analysis: `mtd` (default) breaks down month-to-date cost by service and region with forecast, and `optimize` ranks savings from Cost Optimization Hub, Compute Optimizer, and idle-resource sweeps. Report-only. Triggers on "/aws-cost", "/aws-cost optimize", "what am I spending on AWS", "reduce my AWS bill", or "AWS cost savings".
 argument-hint: "[mtd | optimize]"
 ---
 

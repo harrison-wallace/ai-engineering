@@ -1,7 +1,8 @@
 ---
 name: draw-infra
-description: Draw infra or software architecture from the repo's real files, on a LAN page. You write a JSON spec (parts, lanes, boundaries, edges, states, flows, modes) and a script does the layout, routing, and SVG. The page has layer toggles, a trust-boundary layer (public paths, IAM roles, data stores), a dev/prod mode switch, a build-up stepper, one tab per flow with a moving packet, and a parts table. Writes the spec and a Markdown file to docs/diagrams/, and with `drawio` an editable draw.io file. `update` and `check` compare the spec with the files and flag parts that no file defines. Covers Docker hosts, AWS (optional official icons), Kubernetes, and app services. Other skills call its script instead of hand-drawing SVG. Never commits. Triggers on "/draw-infra", "/draw-infra <subject>", "/draw-infra update <name>", "/draw-infra check", "draw the architecture", "diagram our infra", or "show the request flow".
+description: Draw infra or software architecture from the repo's real files as a JSON spec laid out by script into an interactive LAN SVG page, `docs/diagrams/` Markdown, and optional draw.io / AWS icons. `update` and `check` detect drift. Never commits. Triggers on "/draw-infra", "draw the architecture", "diagram our infra", or "show the request flow".
 argument-hint: "[<what to draw> | update <spec name> | check [<spec name>]] [plain] [drawio] [icons] [from <doc>]"
+disable-model-invocation: true
 ---
 
 # draw-infra

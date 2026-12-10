@@ -1,6 +1,7 @@
 ---
 name: fix-react-doctor
 description: Run react-doctor on a React project and iteratively fix the reported issues until the score reaches 100. Use to clean up React patterns and anti-patterns automatically. Triggers on "/fix-react-doctor", "run react-doctor", or "get the react-doctor score to 100".
+disable-model-invocation: true
 ---
 
 # fix-react-doctor

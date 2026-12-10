@@ -1,6 +1,7 @@
 ---
 name: fix-input-overflow
 description: Assess whether the current app suffers from native date/month/time input overflow on iOS Safari (intrinsic width ignoring w-full/width:100%), and apply the global CSS reset fix if so. Triggers on "/fix-input-overflow", "date input overflows", or "input spills out of its container on iPhone".
+disable-model-invocation: true
 ---
 
 # fix-input-overflow

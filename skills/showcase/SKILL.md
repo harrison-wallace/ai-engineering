@@ -1,6 +1,6 @@
 ---
 name: showcase
-description: Pitch the technical work you just did as things you could post: a short X post, an article or blog idea, or a video idea. Each pitch is a rough draft or a suggestion, not a final post. It reads this session, checks the hooks against X with Grok when Grok is installed, and keeps the pitches you pick as files in `~/showcase/`. `deep` also reads this project's sessions from the last 7 days, and asks before it reads other projects. Article and video pitches point to `/teach` for the outline. Offer it in one line after work with a concrete result (a number, a before-and-after, a proved cause, a release), at most once a session, and run it only after a yes. Never posts. Triggers on "/showcase", "/showcase lite", "/showcase deep", "/showcase list", "what could I post about this", or "give me post ideas".
+description: Pitch recent technical work as draft X posts, article ideas, or video ideas with proof from this session (or last 7 days on `deep`), checking hooks via Grok when available and saving chosen pitches to `~/showcase/`. Never posts. Triggers on "/showcase", "/showcase deep", "what could I post about this", or "give me post ideas".
 argument-hint: "[lite|deep] [save] | list | used <topic> | drop <topic>"
 allowed-tools: Bash(bash *scripts/grok-tier.sh)
 ---

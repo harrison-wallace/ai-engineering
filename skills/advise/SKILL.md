@@ -1,6 +1,6 @@
 ---
 name: advise
-description: Turn findings into ranked moves for this project, and change the plan on your approval. Input is any findings (a `/research` report, a saved report in `docs/research/`, another skill's report such as `review-product` or `aws-cost optimize`, or a pasted document) and/or a free-text question. It reads the project's own plan (product doc, phases, board, ADRs) and reports the top three moves, each tied to a finding with its evidence tier, then a plan-impact table, what a newer report overturns, cheap tests for the unknowns, what not to do, and what to watch. `deep` adds a judge-tier (Opus or Fable) contrarian that argues against the top move before you see it. It edits plan docs only after `apply`. Triggers on "/advise", "/advise deep", "/advise <report>", "/advise <question>", "what should we do with this research", "how does this change the plan", or "what's the move".
+description: Turn research or skill findings into the top three ranked moves for this project against its plan (phases, board, ADRs), with a plan-impact table, unknown tests, and what not to do. `deep` adds a contrarian. Edits plan docs only after `apply`. Triggers on "/advise", "/advise deep", "what should we do with this research", "how does this change the plan", or "what's the move".
 argument-hint: "[deep] [<report path>... | all] [<question>]"
 allowed-tools: Bash(bash *scripts/fable-tier.sh)
 ---

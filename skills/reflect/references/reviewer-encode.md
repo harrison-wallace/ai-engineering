@@ -36,8 +36,10 @@ the digest, the raw transcript, and the target files in the destinations list.
 - Decisions and the reasons for them that a future session would otherwise ask about again.
 - Friction in how a skill ran: a step that was unclear, skipped, out of order, or that needed the
   user to step in.
+- Stale or over-cautious rules in `AGENTS.md`, `CLAUDE.md`, skills, or memory that caused redundant
+  verification, unnecessary approval stops, or wasted turns (route to `prune / unhobble`).
 - Manual steps that were repeated and could be a skill step or a script.
-- Any "Note on the skill" line written by an `imp-*` skill.
+- Any "Note on the skill" line written by `delegate` or an `imp-*` skill.
 
 **Tooling** (when FOCUS is `both` or `tooling`):
 
