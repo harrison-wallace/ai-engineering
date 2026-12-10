@@ -12,7 +12,7 @@
                                              ░███████                                                              ░███████
 ```
 
-![Version](https://img.shields.io/badge/version-3.7.0-6366f1?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.7.1-6366f1?style=flat-square)
 ![Skills](https://img.shields.io/badge/skills-40-22c55e?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-assets-d97757?style=flat-square)
 
@@ -255,7 +255,7 @@ agents/      Subagent definitions: one .md file per agent
 commands/    Custom slash commands: one .md file per command
 hooks/       Executable hook scripts (e.g. block-git-writes.sh) referenced from settings.json
 docs/        Supporting documentation (templates, cheat sheets)
-scripts/     Repo maintenance: install-skill.sh, check-readme.sh, fable-tier.sh, grok-tier.sh
+scripts/     Repo maintenance: install-skill.sh, check-readme.sh, fable-tier.sh, grok-tier.sh, local-tier.sh
 .githooks/   Git hooks (pre-commit runs check-readme.sh)
 AGENTS.md    Canonical instructions for AI agents working in this repo (shared across harnesses)
 CLAUDE.md    One-line `@AGENTS.md` pointer for Claude Code

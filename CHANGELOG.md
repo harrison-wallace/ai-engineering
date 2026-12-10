@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.7.1] - 2026-12-10
+
+### Added
+- `scripts/local-tier.sh`: harness-neutral opt-in toggle (`AGENT_LOCAL_TIER=1`,
+  `AGENT_LOCAL_MODEL=<provider>/<model>`, optional `AGENT_LOCAL_AGENT`, default `local-worker`)
+  plus `--preflight` verification (checks `opencode`, `opencode models`, locked-down agent
+  presence, and a 2-second `<baseURL>/models` reachability probe read dynamically from
+  `~/.config/opencode/opencode.json` with no hosts or models hardcoded in the repo).
+- `delegate` local OpenCode routes (`local`, `mixed` local+Claude split, and `a/b local-sonnet`)
+  with runbook `skills/delegate/references/local.md` covering the locked-down `local-worker`
+  OpenCode agent (MCP tools, subagents, and git writes denied), single-GPU concurrency cap, and
+  headless `opencode run --archived --auto` invocation.
+
+### Changed
+- `scripts/grok-tier.sh`: inverted `CLAUDE_GROK_TIER` from opt-out to opt-in (`CLAUDE_GROK_TIER=1`
+  enables automatic Grok runs; unset or anything else leaves Grok `off`). Synced `delegate`,
+  `research`, `showcase`, `README.md`, `AGENTS.md`, and `docs/ANTIGRAVITY.md`.
+- `skills/delegate/references/brief.md`: added `opencode` to the standing instruction forbidding
+  implementers from shelling out to other agent CLIs.
+
 ## [3.7.0] - 2026-12-10
 
 ### Added
