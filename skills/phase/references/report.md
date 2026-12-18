@@ -1,14 +1,15 @@
-# Status and sync reports
+# Status, sync, and advance reports
 
-The user runs `status` or `sync` after a gap, or at the end of a long session. The report gets
-them back into the work: where they are, what happened, what needs them, and what is next. Take
-every count from `scripts/progress.py <repo>`. Never estimate a count.
+The user runs `status` or `sync` after a gap, or `advance` when closing a slice or phase. Reports
+keep them oriented: where they are, what changed, what needs them, and what is next. Take every
+count from `scripts/progress.py <repo>`. Never estimate a count.
 
 ## Contents
 
 - [Wording](#wording)
 - [Status](#status)
 - [Sync](#sync)
+- [Advance](#advance)
 - [Waiting on you](#waiting-on-you)
 - [Decisions](#decisions)
 - [NOW.md stays short](#nowmd-stays-short)
@@ -34,7 +35,7 @@ Print the sections in this order. Leave out a section with nothing in it.
 ## <Repo> · <phase id> <phase name>
 **Goal:** <the phase goal, one sentence>
 
-<bar>  Slice <key>, <name>: <n> of <m> items done
+`<bar>`  **Slice <key>** — <name> (<n>/<m> items)
 Last sync <date> · last commit <date> · <"the board matches the code" | "stale: run /phase sync">
 
 **Since you were last here**
@@ -56,7 +57,8 @@ Last sync <date> · last commit <date> · <"the board matches the code" | "stale
 → <one next step>
 ```
 
-- **The bar**: copy the `bar:` line from `progress.py`. ■ is done, ▣ is now, □ is to do.
+- **The bar**: copy `bar:` (wrapped in backticks, e.g. `` `■▣□□□ 1/5` ``) and `slice:` from
+  `progress.py`. ■ is done, ▣ is now, □ is to do.
 - **Since you were last here**: show it in the first status of a chat, or when commits landed
   after the last sync. Leave it out when status already ran in this chat and nothing changed.
 - **Two phases are in progress**: say so on the second line, and do not pick one.
@@ -67,7 +69,7 @@ Last sync <date> · last commit <date> · <"the board matches the code" | "stale
 
 ```markdown
 ## Synced · <phase id> <phase name>
-<bar>  Slice <key>, <name>: <n> of <m> items done
+`<bar>`  **Slice <key>** — <name> (<n>/<m> items)
 
 **This session did**
 - <up to 3 bullets, for a long session or one with commits: what the work made true>
@@ -87,6 +89,65 @@ Last sync <date> · last commit <date> · <"the board matches the code" | "stale
 
 When nothing changed, the whole report is one line: *"The board was already up to date. Nothing
 changed since <date, time>."* Add a `Waiting on you` block only if something needs the user now.
+
+## Advance
+
+Keep advance replies compact and scannable. Never list internal file edits (`NOW.md`, `BOARD.md`,
+`map.json`) or map node/edge transitions. Copy `<bar>` from `progress.py`. Distil `Goal`, `What`,
+and `Why` from the phase doc (one short line each; never invent scope). Show `Board: <url>` when
+the live board is running. Add `Uncommitted:` only when non-phase product files are dirty.
+
+**`advance slice` (slice to slice):**
+
+```markdown
+✓ **<phase id> · Slice <closed key>** — <closed name>
+→ **<phase id> · Slice <next key>** — <next name>  `<bar>`
+
+- **Goal:** <what this slice achieves, one short line>
+- **What:** <high-level things being created or changed>
+- **Why:** <why this part is needed>
+
+Board: <url>
+→ <one next step, e.g. Say `start s<next key>` to begin Slice <next key>.>
+```
+
+**`advance slice` (last slice closed):**
+
+```markdown
+✓ **<phase id> · Slice <closed key>** — <closed name>  `<bar>`
+→ All slices done.
+
+Board: <url>
+→ Run `/phase advance phase` to close <phase id>.
+```
+
+**`advance phase`:**
+
+```markdown
+✓ **Closed <closed id>** — <closed name>
+→ **Started <next id>** — <next name>  `<bar>`
+  **Up first:** Slice <key> — <slice name>
+
+- **Goal:** <what the first slice / phase achieves, one short line>
+- **What:** <high-level things being created or changed>
+- **Why:** <why this part is needed>
+
+Board: <url>
+Uncommitted: <n> files.
+→ <one next step>
+```
+
+When no next phase is planned, replace the `→` line with `→ No next phase planned.`, omit the
+`Goal`/`What`/`Why` bullets, and suggest `/phase shape`.
+
+**Blocked (unmet slice items or phase DoD — nothing written):**
+
+```markdown
+✗ **Cannot advance <phase id> · <Slice <key> | phase>** — <n> <items | done-when lines> still open:
+- [ ] <unmet item>
+
+→ Finish these (or confirm they're done) and re-run `/phase advance <slice|phase>`.
+```
 
 ## Waiting on you
 

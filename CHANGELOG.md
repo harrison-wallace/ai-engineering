@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.7.2] - 2026-12-18
+
+### Changed
+- `phase` advance report format (`skills/phase/SKILL.md`, `skills/phase/references/report.md`):
+  added a compact `## Advance` output template for `advance slice`, `advance phase`, and blocked
+  states with a `✓`/`→` transition header, 3-bullet `Goal`/`What`/`Why` brief for the newly active
+  slice or phase, `Board: <url>` footer, and no internal file-edit or map-edge bookkeeping.
+- `skills/phase/scripts/progress.py`: split the progress output into compact `bar: ■▣□□□ 1/5` and
+  `slice: Slice <key> — <name> (<n>/<m> items)` lines, and wired `status`, `sync`, and `advance`
+  templates in `references/report.md` to use the tighter bar format.
+
 ## [3.7.1] - 2026-12-10
 
 ### Added

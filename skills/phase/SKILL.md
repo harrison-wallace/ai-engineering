@@ -122,8 +122,9 @@ Close work whose DoD is met; never mark unfinished work done. Bare `advance` is 
    phase id, version if any), pull the next `shaped` row to `in progress` (or `none`), and rewrite
    `NOW.md` to its first unchecked slice (or `Phase: none`). Otherwise list unmet DoD lines without
    writing.
-4. After any write in step 2 or 3, refresh the map ([`references/map.md`](references/map.md) §3) and
-   stop.
+4. After any write in step 2 or 3, refresh the map ([`references/map.md`](references/map.md) §3),
+   run `scripts/progress.py <repo>`, and report per [`references/report.md`](references/report.md)
+   §Advance (also use §Advance for blocked output in steps 2–3), then stop.
 
 ## Map
 

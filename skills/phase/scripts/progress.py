@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print the facts a /phase status or sync report needs, counted from the files. No model, no network.
+"""Print the facts a /phase status, sync, or advance report needs, counted from the files. No model, no network.
 
 Usage: progress.py <repo> [--slice <key>]
 
@@ -111,10 +111,13 @@ def main():
                 (s["key"] for s in sl if not s["done"]), None)
             done = sum(s["done"] for s in sl)
             cs = next((s for s in sl if s["key"] == cur_key), None)
-            where = f"slice {cur_key}, {cs['name']}" if cs else "every slice ticked"
             items = cs["items"] if cs else []
-            ticks = f": {sum(i['done'] for i in items)} of {len(items)} items done" if items else ""
-            print(f"bar: {bar(sl, cur_key)}  {where}{ticks} · {done} of {len(sl)} slices done")
+            print(f"bar: {bar(sl, cur_key)} {done}/{len(sl)}")
+            if cs:
+                ticks = f" ({sum(i['done'] for i in items)}/{len(items)} items)" if items else ""
+                print(f"slice: Slice {cur_key} — {cs['name']}{ticks}")
+            else:
+                print("slice: every slice done")
             print(f"slices: {done} done · {1 if cs and not cs['done'] else 0} now · "
                   f"{len(sl) - done - (1 if cs and not cs['done'] else 0)} to go")
             if cs:
